@@ -22,10 +22,22 @@ function home() {
   tap('.hero', () => { roar(state.p.hero); say(`¡Soy ${SPECIES[state.p.hero].name}!`); });
   tap('.play', () => { tune([523, 659, 784]); say('¡Hola! ¡Vamos a hacer cuentas!'); map(); });
   tap('.games', () => { tune([659, 784, 1047]); say('¡A jugar!'); menu(); });
+  // Mantener pulsado 2 s. El dedo nunca está quieto: un deslizamiento mínimo provoca
+  // pointercancel/pointerleave y cancelaba la pulsación. Por eso solo se cancela al soltar
+  // o si el dedo se aleja de verdad del botón.
   const gear = el('.parents');
-  let hold = 0;
-  gear.onpointerdown = () => (hold = window.setTimeout(parents, 2000));
-  gear.onpointerup = gear.onpointerleave = gear.onpointercancel = () => clearTimeout(hold);
+  let hold = 0, from = { x: 0, y: 0 };
+  const stop = () => { clearTimeout(hold); hold = 0; };
+  gear.onpointerdown = e => {
+    stop();
+    from = { x: e.clientX, y: e.clientY };
+    hold = window.setTimeout(parents, 2000);
+  };
+  gear.onpointermove = e => {
+    if (!hold) return;
+    if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > 60) stop();
+  };
+  gear.onpointerup = gear.onpointercancel = stop;
   gear.oncontextmenu = e => e.preventDefault();
 }
 
