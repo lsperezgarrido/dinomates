@@ -883,7 +883,7 @@ function guessNumber() {
         el('.dots').children[n].classList.add('done');
         if (!wrong) first++;
         later(() => {
-          if (n + 1 < ROUND) return round(lo);
+          if (++n < ROUND) return round(lo);
           if (first >= 4) bump(g.id, 3);
           reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
         }, 2200);
@@ -1043,7 +1043,7 @@ function puzzle() {
       el('.dots').children[n].classList.add('done');
       if (!mistakes) first++;
       later(() => {
-        if (n + 1 < ROUND) return round(a);
+        if (++n < ROUND) return round(a);
         if (first >= 4) bump(g.id, 3);
         reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
       }, 2200);
@@ -1166,7 +1166,7 @@ function incubator() {
         el('.dots').children[n].classList.add('done');
         if (!hint) first++;
         later(() => {
-          if (n + 1 < ROUND) return round();
+          if (++n < ROUND) return round();
           if (first >= 4) bump(g.id, 4);
           reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
         }, 2400);
@@ -1502,7 +1502,7 @@ function tracing() {
       el('.dots').children[n].classList.add('done');
       if (!usedHint) first++;
       later(() => {
-        if (n + 1 < ROUND) return round(glyph);
+        if (++n < ROUND) return round(glyph);
         if (first >= 4) bump(g.id, 4);
         reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
       }, 2200);
@@ -1526,7 +1526,7 @@ function myName() {
       say(`¡Muy bien! ${name}.`); el('.dots').children[n].classList.add('done');
       if (!usedHint) first++;
       later(() => {
-        if (n + 1 < ROUND) return round();
+        if (++n < ROUND) return round();
         if (first >= 4) bump(g.id, 1);
         reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
       }, 2200);
@@ -1698,7 +1698,7 @@ function museum() {
       tune([523, 659, 784, 1047]); say('¡Museo listo!');
       el('.dots').children[n].classList.add('done');
       later(() => {
-        if (n + 1 < ROUND) return round();
+        if (++n < ROUND) return round();
         reward(3, () => { n = 0; round(); }, menu);
       }, 2200);
     };
@@ -1817,7 +1817,7 @@ function maze() {
       el('.dots').children[n].classList.add('done');
       if (!mistakes) first++;
       later(() => {
-        if (n + 1 < ROUND) return round();
+        if (++n < ROUND) return round();
         if (first >= 4) bump(g.id, 3);
         reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
       }, 2200);
@@ -1885,7 +1885,7 @@ function simon() {
       if (input === seq.length) {
         say('¡Muy bien!'); el('.dots').children[n].classList.add('done');
         later(() => {
-          if (n + 1 < ROUND) return round();
+          if (++n < ROUND) return round();
           bump(g.id, 1); reward(3, () => { n = 0; seq = []; round(); }, menu);
         }, 1400);
       }

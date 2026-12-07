@@ -90,6 +90,8 @@ desbloqueados (empieza en 1), así que subir el total no rompe partidas antiguas
   `pattern`, `extra`, `eyes`). `migrate()` convierte el dino único de versiones anteriores. El editor guarda hasta
   12 dinos; cada tarjeta de la galería y cada ficha del álbum permiten editar el suyo. El preview queda fijo arriba y
   las opciones van en `.create-scroll`; no volver a hacer el preview sticky dentro del scroll.
+- **Rondas en juegos con `start`:** al completar una pregunta hay que incrementar `n` (`if (++n < ROUND) …`). Usar
+  `n + 1` sin actualizar `n` repite la primera ronda y nunca sube de nivel; pasó en Laberintos y otros juegos.
 - **Rugidos:** los sonidos son sintéticos e inventados y **no se parecen a los reales**; el juego "Rugidos" se retiró porque
   confundía al niño. Siguen sonando en la ficha, el premio y los fósiles. No presentarlos como sonidos reales.
 - **Exactitud:** Mosasaurus, Plesiosaurio, Pteranodon, Megalodón, Dimetrodon, Mamut y otros no son dinosaurios; las fichas
