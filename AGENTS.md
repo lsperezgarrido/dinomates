@@ -23,7 +23,7 @@ en un móvil Android**. Todo el texto de la interfaz y de la voz está en **espa
 | `help.ts` | Ayudas visuales de las cuentas (huevos, bloques de 10, saltos, centenas) |
 | `dino.ts` | Los animales: arte SVG, datos (`SPECIES`), complementos (`ACCESSORIES`), `dino()` y `wear()` |
 | `arena.ts` | Escenario donde el niño arrastra a su animal con el dedo hasta una burbuja |
-| `rewards.ts` | Pantalla de premio (nace un animal) y merienda para contar de 1 en 1, 2, 5, 10 o 100 |
+| `rewards.ts` | Pantalla de premio (nace un animal o se gana un complemento) y merienda para contar de 1 en 1, 2, 5, 10 o 100 |
 | `core.ts` | Estado global (`state.p`), `screen()`, `tap()`, `el()`, `later()`, `nav`, botón atrás del móvil |
 | `audio.ts` | Voz del navegador (`say`), grabaciones de casa (`cheer`), tonos y sonidos sintéticos |
 | `store.ts` | Progreso en `localStorage` (clave `dinomates-v1`) |
@@ -35,10 +35,12 @@ en un móvil Android**. Todo el texto de la interfaz y de la voz está en **espa
 - **Sin cronómetros, vidas ni "game over".** Si falla, se anima y se muestra una ayuda (💡). Una ronda son 5 preguntas.
 - **Botones grandes** (mínimo ~60 px) y manejo táctil; nada de teclado.
 - **Sin anuncios, enlaces externos ni compras.** Todo funciona sin conexión.
-- Cada ronda terminada da un animal nuevo (`state.p.stickers++` en `rewards.ts`) y una merienda. El primero
-  (Mosasaurus) viene de regalo y hay 43 en total; cuando la colección está completa, el premio es uno de los que ya
-  tiene y se dice "te saluda".
-- Los juegos suben de nivel solos: `state.p.gl[id]` sube cuando acierta 4 de 5 a la primera.
+- Cada ronda terminada da un premio y una merienda. Mientras queden animales, el premio es uno nuevo
+  (`state.p.stickers++` en `rewards.ts`); el primero (Mosasaurus) viene de regalo y hay 43 en total. Con la colección
+  completa, el premio pasa a ser uno de los 8 complementos extra (`state.p.gear++`): segunda colección para que el
+  premio no se agote.
+- Los juegos suben de nivel solos: `state.p.gl[id]` sube cuando acierta 4 de 5 a la primera. Los padres pueden
+  verlo y ajustarlo juego a juego en la zona de padres (tabla "Niveles de los juegos").
 - Tono infantil: nada de iconos "serios" (se cambió la balanza ⚖️ por un elefante 🐘).
 
 ## Cómo se añade…
@@ -88,4 +90,6 @@ dos veces (el service worker se activa en la segunda).
 ## Pendiente / ideas
 - Probar en un móvil real: tacto, voz, micrófono y la instalación de la PWA.
 - Sonidos o voz grabados en casa para sustituir a los sintéticos (la zona de padres ya graba hasta 3 felicitaciones).
-- Más juegos de rascar (reloj, esqueleto que se completa) y ritmo de desbloqueo de animales (ahora uno por ronda).
+- Más juegos de rascar (reloj, esqueleto que se completa) y más complementos si se agotan los 8.
+- Ideas pendientes: secuencias temporales (primero/después), subitizar cantidades (dados), emociones con contexto
+  y un juego de espacio (arriba/abajo, dentro/fuera).
