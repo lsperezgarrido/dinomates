@@ -1,12 +1,12 @@
 export interface Progress {
   unlocked: number; stars: number[]; stickers: number; ok: number[]; fail: number[];
   hero: number; voiceName: string; pitch: number; clips: string[];
-  gl: Record<string, number>; acc: Record<number, string[]>; gear: number; custom: CustomDino | null;
+  gl: Record<string, number>; acc: Record<number, string[]>; gear: number; custom: CustomDino | null; childName: string;
 }
 export interface CustomDino { name: string; head: number; body: number; tail: number; color: string }
 const KEY = 'dinomates-v1';
 export const reset = (): Progress => ({
-  unlocked: 1, stars: [], stickers: 0, ok: [], fail: [], hero: 0, voiceName: '', pitch: 1.6, clips: [], gl: {}, acc: {}, gear: 0, custom: null,
+  unlocked: 1, stars: [], stickers: 0, ok: [], fail: [], hero: 0, voiceName: '', pitch: 1.6, clips: [], gl: {}, acc: {}, gear: 0, custom: null, childName: '',
 });
 
 export function load(levels: number): Progress {

@@ -95,4 +95,6 @@ dos veces (el service worker se activa en la segunda).
   partes iguales, calendario, horas que pasan, simetría y gráficos sencillos.
 - Segunda tanda ya añadida: rompecabezas, esqueleto, incubadora, línea del tiempo, comparaciones con niños/coches/autobuses,
   cadena alimentaria, mapa y crea tu dino (se guarda en el álbum).
+- Tercera tanda ya añadida: trazar números y letras con el dedo, reconocer y trazar su nombre, palmas y sílabas,
+  y rimas con dibujo. El nombre del niño se escribe en la zona de padres.
 - Ideas pendientes: subitizar cantidades (dados), emociones con contexto y un juego de espacio (arriba/abajo, dentro/fuera).

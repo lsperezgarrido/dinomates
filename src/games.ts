@@ -1279,7 +1279,187 @@ function createDino() {
     el('.csave').textContent = '✔';
   });
   say('Elige la cabeza, el cuerpo, la cola y el color. Luego ponle nombre.');
-}/* ---------- Menú ---------- */
+}/* ---------- Primeras letras y escritura (tanda 3) ---------- */
+const GLYPHS: Record<string, number[][][]> = {
+  '0': [[[50, 10], [80, 25], [85, 60], [60, 85], [25, 75], [15, 45], [30, 15], [50, 10]]],
+  '1': [[[35, 20], [50, 10], [50, 90]], [[25, 90], [75, 90]]],
+  '2': [[[20, 30], [30, 15], [70, 15], [85, 30], [80, 50], [20, 90], [85, 90]]],
+  '3': [[[20, 20], [75, 15], [80, 45], [45, 50], [80, 55], [75, 85], [20, 90]]],
+  '4': [[[70, 90], [70, 10], [15, 70], [90, 70]]],
+  '5': [[[80, 15], [25, 15], [20, 50], [65, 45], [85, 60], [80, 85], [20, 90]]],
+  '6': [[[75, 15], [35, 20], [20, 60], [25, 85], [60, 90], [85, 70], [75, 45], [30, 50]]],
+  '7': [[[15, 15], [85, 15], [40, 90]]],
+  '8': [[[50, 50], [25, 25], [50, 10], [75, 25], [50, 50], [20, 75], [50, 90], [80, 70], [50, 50]]],
+  '9': [[[70, 60], [30, 50], [25, 25], [60, 10], [80, 35], [70, 85], [30, 90]]],
+  A: [[[10, 90], [50, 10], [90, 90]], [[25, 60], [75, 60]]],
+  B: [[[20, 90], [20, 10], [65, 10], [85, 30], [65, 50], [20, 50]], [[65, 50], [88, 72], [65, 90], [20, 90]]],
+  C: [[[85, 20], [55, 10], [20, 30], [15, 70], [45, 90], [85, 80]]],
+  D: [[[15, 90], [15, 10], [55, 10], [85, 35], [85, 65], [55, 90], [15, 90]]],
+  E: [[[85, 10], [20, 10], [20, 90], [85, 90]], [[20, 50], [70, 50]]],
+  F: [[[20, 90], [20, 10], [85, 10]], [[20, 50], [70, 50]]],
+  G: [[[85, 20], [55, 10], [20, 30], [15, 70], [45, 90], [85, 80], [85, 50], [55, 50]]],
+  H: [[[20, 10], [20, 90]], [[80, 10], [80, 90]], [[20, 50], [80, 50]]],
+  I: [[[30, 10], [70, 10]], [[50, 10], [50, 90]], [[30, 90], [70, 90]]],
+  L: [[[20, 10], [20, 90], [85, 90]]],
+  M: [[[10, 90], [10, 10], [50, 55], [90, 10], [90, 90]]],
+  N: [[[15, 90], [15, 10], [85, 90], [85, 10]]],
+  O: [[[50, 10], [80, 30], [80, 70], [50, 90], [20, 70], [20, 30], [50, 10]]],
+  P: [[[15, 90], [15, 10], [60, 10], [85, 30], [60, 55], [15, 55]]],
+  R: [[[15, 90], [15, 10], [60, 10], [85, 30], [60, 55], [15, 55]], [[50, 55], [88, 90]]],
+  S: [[[85, 20], [55, 10], [20, 30], [50, 50], [85, 70], [55, 90], [15, 80]]],
+  T: [[[15, 10], [85, 10]], [[50, 10], [50, 90]]],
+  U: [[[20, 10], [20, 70], [50, 90], [80, 70], [80, 10]]],
+};
+function traceRound(glyph: string, label: string, dots: string, back: () => void, onDone: (hint: boolean) => void) {
+  const strokes = GLYPHS[glyph] ?? GLYPHS.D;
+  const pts: { x: number; y: number; seen: boolean }[] = [];
+  for (const line of strokes) for (let i = 0; i < line.length - 1; i++) {
+    const [x1, y1] = line[i], [x2, y2] = line[i + 1];
+    const steps = Math.max(1, Math.ceil(Math.hypot(x2 - x1, y2 - y1) / 2));
+    for (let s = 0; s <= steps; s++) pts.push({ x: x1 + (x2 - x1) * s / steps, y: y1 + (y2 - y1) * s / steps, seen: false });
+  }
+  screen('trace', `
+    <header><button class="round back" aria-label="Juegos">🎮</button>
+      <div class="dots">${dots}</div><button class="round speak" aria-label="Repetir">🔊</button></header>
+    <div class="glyph">${glyph}</div>
+    <canvas class="trace-canvas"></canvas>
+    <button class="hint hint2" aria-label="Ayuda">💡</button>`);
+  const cv = el<HTMLCanvasElement>('.trace-canvas');
+  const w = cv.width = cv.clientWidth, h = cv.height = cv.clientHeight;
+  const c = cv.getContext('2d')!;
+  const trail: [number, number][] = [];
+  let hint = false, done = false, reveal = false, drawing = false;
+  const draw = () => {
+    c.clearRect(0, 0, w, h);
+    c.strokeStyle = '#c6d6de'; c.lineWidth = reveal ? 10 : 2; c.setLineDash(reveal ? [] : [5, 7]);
+    for (const line of strokes) {
+      c.beginPath(); line.forEach(([x, y], i) => i ? c.lineTo(x * w / 100, y * h / 100) : c.moveTo(x * w / 100, y * h / 100)); c.stroke();
+    }
+    c.setLineDash([]);
+    for (const p of pts) if (!p.seen) { c.fillStyle = '#9fb3bf'; c.beginPath(); c.arc(p.x * w / 100, p.y * h / 100, 1.6, 0, 7); c.fill(); }
+    for (const p of pts) if (p.seen) { c.fillStyle = '#7ee08a'; c.beginPath(); c.arc(p.x * w / 100, p.y * h / 100, 3.5, 0, 7); c.fill(); }
+    if (trail.length > 1) {
+      c.strokeStyle = '#ff8a4c'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath();
+      trail.forEach(([x, y], i) => i ? c.lineTo(x * w / 100, y * h / 100) : c.moveTo(x * w / 100, y * h / 100)); c.stroke();
+    }
+  };
+  const norm = (e: PointerEvent): [number, number] => {
+    const r = cv.getBoundingClientRect();
+    return [(e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100];
+  };
+  const mark = () => {
+    const [x, y] = trail[trail.length - 1];
+    for (const p of pts) if (Math.hypot(p.x - x, p.y - y) < 9) p.seen = true;
+    draw();
+    if (!done && pts.filter(p => p.seen).length / pts.length > .72) { done = true; onDone(hint); }
+  };
+  cv.onpointerdown = e => { drawing = true; cv.setPointerCapture(e.pointerId); trail.push(norm(e)); mark(); };
+  cv.onpointermove = e => { if (!drawing || done) return; trail.push(norm(e)); mark(); };
+  cv.onpointerup = () => {
+    drawing = false;
+    if (done || !trail.length) return;
+    say('Casi, vuelve a intentarlo.');
+    trail.length = 0; pts.forEach(p => (p.seen = false)); draw();
+  };
+  tap('.back', back);
+  tap('.speak', () => say(`Traza ${label} con el dedo.`));
+  tap('.hint', () => { hint = true; reveal = true; draw(); later(() => { reveal = false; draw(); }, 1500); say(`Sigue los puntos de ${label}.`); });
+  draw(); say(`Traza ${label} con el dedo.`);
+}
+function tracing() {
+  const g = { id: 'tracing' };
+  let n = 0, first = 0;
+  const round = (prev = '') => {
+    const lvl = lvlOf(g.id, 4);
+    const pool = [...(lvl === 0 ? '012345' : lvl === 1 ? '0123456789' : lvl === 2 ? 'AMDPSELR' : '0123456789AMDPSELR')];
+    let glyph = pick(pool);
+    for (let i = 0; i < 12 && glyph === prev; i++) glyph = pick(pool);
+    const label = /[0-9]/.test(glyph) ? `el número ${glyph}` : `la letra ${glyph}`;
+    const dots = Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">✏️</i>`).join('');
+    traceRound(glyph, label, dots, menu, usedHint => {
+      say(`¡Muy bien! Has trazado ${label}.`); tune([523, 659, 784, 1047]);
+      el('.dots').children[n].classList.add('done');
+      if (!usedHint) first++;
+      later(() => {
+        if (n + 1 < ROUND) return round(glyph);
+        if (first >= 4) bump(g.id, 4);
+        reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+      }, 2200);
+    });
+  };
+  round();
+}
+function myName() {
+  const g = { id: 'myname' };
+  let n = 0, first = 0;
+  const round = () => {
+    const name = (state.p.childName || 'Dino').trim() || 'Dino';
+    const opts = shuffle([name, ...sample(['Luna', 'Marcos', 'Sara', 'Teo', 'Nora'], 2)]);
+    const dots = Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">✏️</i>`).join('');
+    screen('myname', `
+      <header><button class="round back" aria-label="Juegos">🎮</button>
+        <div class="dots">${dots}</div><button class="round speak" aria-label="Repetir">🔊</button></header>
+      <div class="prompt">👶</div>
+      <div class="name-opts">${opts.map(v => `<button class="big name-opt" data-n="${v}">${v}</button>`).join('')}</div>`);
+    const finish = (usedHint: boolean) => {
+      say(`¡Muy bien! ${name}.`); el('.dots').children[n].classList.add('done');
+      if (!usedHint) first++;
+      later(() => {
+        if (n + 1 < ROUND) return round();
+        if (first >= 4) bump(g.id, 1);
+        reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+      }, 2200);
+    };
+    tap('.back', menu);
+    tap('.speak', () => say(`Toca tu nombre. Se dice ${name}.`));
+    tap('.name-opt', b => {
+      if (b.dataset.n !== name) { tune([260, 220]); say(`Ese no es. Prueba otro.`); return; }
+      tune([523, 659]); say(`¡Sí! Te llamas ${name}.`);
+      later(() => {
+        const letter = (name[0] || 'D').toUpperCase(), glyph = GLYPHS[letter] ? letter : 'D';
+        traceRound(glyph, `la letra ${letter}`, dots, menu, finish);
+      }, 1600);
+    });
+    say(`Toca tu nombre. Se dice ${name}.`);
+  };
+  round();
+}const CLAPS: [string, string, number][] = [
+  ['🥚', 'hue-vo', 2], ['🌋', 'vol-cán', 2], ['🦣', 'ma-mut', 2],
+  ['🦖', 'Ti-ra-no-sau-rio', 5], ['🦕', 'Tri-ce-ra-tops', 4], ['🌊', 'Mo-sa-sau-rus', 4],
+  ['🦴', 'Es-te-go-sau-rio', 5], ['🪺', 'Pte-ra-no-don', 4], ['🌿', 'Ve-lo-ci-rap-tor', 5],
+  ['☄️', 'An-qui-lo-sau-rio', 5], ['⭐', 'Es-pi-no-sau-rio', 5], ['🏆', 'Pa-ra-sau-ro-lo-fus', 6],
+  ['🐋', 'Ple-sio-sau-rio', 4], ['🎈', 'Di-plo-do-cus', 4], ['🦷', 'Me-ga-lo-dón', 4],
+];
+const claps = (lvl: number): Round => {
+  const pool = CLAPS.filter(([, , n]) => lvl === 0 ? n <= 3 : lvl === 1 ? n === 4 : lvl === 2 ? n >= 5 : true);
+  const [emoji, parts, count] = pick(pool);
+  return {
+    key: `C${parts}`, say: `¿Cuántas palmas tiene ${parts.replace(/-/g, ' ')}?`,
+    thanks: `Tiene ${count} palmas.`,
+    board: `<div class="prompt">👏 ${emoji}</div><div class="name">${parts}</div>`,
+    opts: numOpts(count, [-1, 1, 2, -2]),
+    help: box => { box.innerHTML = `<p class="arrow">👏 ${parts.split('-').map(() => '👏').join(' ')}</p>`; },
+  };
+};
+
+const RHYMES: [string, string, string, string][] = [
+  ['🐱', 'gato', '🦆', 'pato'], ['🌙', 'luna', '🛏️', 'cuna'], ['☀️', 'sol', '🐌', 'caracol'],
+  ['🌸', 'flor', '🥁', 'tambor'], ['🏠', 'casa', '☕', 'taza'], ['🐟', 'pez', '🌰', 'nuez'],
+  ['🍽️', 'mesa', '🍓', 'fresa'], ['🐻', 'oso', '🌹', 'rosa'], ['🐸', 'rana', '🔔', 'campana'],
+  ['🦕', 'dino', '🛤️', 'camino'], ['🦴', 'hueso', '🧀', 'queso'], ['🐝', 'abeja', '🌾', 'oreja'],
+];
+const rhymes = (lvl: number): Round => {
+  const pool = lvl === 0 ? RHYMES.slice(0, 6) : RHYMES;
+  const [emoji, word, rimE, rimW] = pick(pool);
+  const others = sample(RHYMES.filter(r => r[3] !== rimW).map(r => [r[2], r[3]] as [string, string]), 2);
+  return {
+    key: `R${word}${rimW}`, say: `¿Cuál rima con ${word}?`, thanks: `${rimW} rima con ${word}.`,
+    board: `<div class="prompt">🎵</div><div class="pic em">${emoji}</div><div class="name">${word}</div>`,
+    opts: shuffle([[rimE, rimW], ...others].map(([e, w]) =>
+      ({ html: `<span class="em">${e}</span><small>${w}</small>`, ok: w === rimW, say: w }))),
+    help: box => { box.innerHTML = `<p class="arrow">🎵 ${word} → ${rimW}</p>`; },
+  };
+};/* ---------- Menú ---------- */
 export const GAMES: Game[] = [
   { id: 'whois', name: '¿Quién es?', icon: '🔦', color: '#ffd45c', levels: 3, round: whois },
   { id: 'where', name: 'Casa y comida', icon: '🏡', color: '#8fd66b', levels: 3, round: where },
@@ -1320,6 +1500,10 @@ export const GAMES: Game[] = [
   { id: 'chain', name: 'Cadena alimentaria', icon: '🍽️', color: '#ffb3c7', levels: 3, round: foodChain },
   { id: 'map', name: 'Mapa de dinosaurios', icon: '🗺️', color: '#8fd66b', levels: 3, round: mapGame },
   { id: 'create', name: 'Crea tu dino', icon: '🎨', color: '#ff8f8f', start: createDino },
+  { id: 'tracing', name: 'Trazar con el dedo', icon: '✏️', color: '#ffd45c', start: tracing },
+  { id: 'myname', name: 'Mi nombre', icon: '👶', color: '#8fd66b', start: myName },
+  { id: 'claps', name: 'Palmas y sílabas', icon: '👏', color: '#c7a6ff', levels: 4, round: claps },
+  { id: 'rhymes', name: 'Rimas con dibujo', icon: '🎵', color: '#ffb3c7', levels: 4, round: rhymes },
 ];
 
 export function menu() {

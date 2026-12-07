@@ -215,6 +215,8 @@ function parents() {
     `<option value="${esc(v.name)}" ${v.name === p.voiceName ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
   screen('panel', `
     <h2>Zona de padres</h2>
+    <label>Nombre del niño
+      <input class="text child-name" value="${esc(p.childName)}" maxlength="12" placeholder="Su nombre"></label>
     <h3>Voz</h3>
     <label>Voz del móvil
       <select class="voice">${voiceOpts()}</select></label>
@@ -265,6 +267,7 @@ function parents() {
     if ('speechSynthesis' in window) speechSynthesis.removeEventListener('voiceschanged', onVoices);
     abortRec?.();
   };
+  el<HTMLInputElement>('.child-name').onchange = e => { p.childName = (e.target as HTMLInputElement).value.trim(); keep(); };
   sel.onchange = e => { p.voiceName = (e.target as HTMLSelectElement).value; keep(); };
   el<HTMLInputElement>('.pitch').onchange = e => { p.pitch = Number((e.target as HTMLInputElement).value); keep(); };
   tap('.try', () => say('¡Hola! Soy tu amigo Mosasaurus.'));
