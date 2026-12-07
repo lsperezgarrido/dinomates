@@ -5,7 +5,7 @@ import { say, tune, chomp, roar, spanishVoices } from './audio';
 import { reset, save } from './store';
 import { showHelp } from './help';
 import { arena, type Item } from './arena';
-import { menu, GAMES } from './games';
+import { menu, GAMES, customSvg } from './games';
 import { reward } from './rewards';
 import { ROUND, app, state, nav, screen, el, tap, owned, later, world, bubbles, heroSvg, heroHtml, syncVoice, celebrate, accOwned, extraAcc, accList, collectionFull } from './core';
 
@@ -149,18 +149,20 @@ function win(level: number, firstTry: number) {
 }
 
 function album() {
+  const esc = (t: string) => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
   screen('album', `
     <header><button class="round back" aria-label="Volver">⬅️</button></header>
     <ul>${SPECIES.map((s, i) => {
       const has = i < owned();
       return `<li><button data-i="${i}" class="${i === state.p.hero ? 'chosen' : ''}" aria-label="${has ? s.name : 'Por descubrir'}">
         ${dino(i, !has)}<small>${has ? s.name : '?'}</small></button></li>`;
-    }).join('')}</ul>
+    }).join('')}${state.p.custom ? `<li><button class="chosen" data-custom aria-label="${esc(state.p.custom.name)}">${customSvg(state.p.custom)}<small>${esc(state.p.custom.name)}</small></button></li>` : ''}</ul>
     <h3 class="accs-title">Complementos <small>${accOwned()} / ${extraAcc()}</small></h3>
     <ul class="accs">${accList().map(e => `<li><span class="acc-big">${e}</span></li>`).join('')}
       ${Array.from({ length: extraAcc() - accOwned() }, () => '<li class="locked"><span class="acc-big">🔒</span></li>').join('')}</ul>`);
   tap('.back', map);
   tap('.album li button', b => {
+    if (b.hasAttribute('data-custom')) return fichaCustom();
     const i = Number(b.dataset.i);
     if (i >= owned()) return say('Supera más rondas para descubrirlo.');
     ficha(i);
@@ -190,6 +192,20 @@ function ficha(i: number) {
   });
   roar(i);
   later(() => say(`${s.name}. ${s.fact}`), 1300);
+}
+
+function fichaCustom() {
+  const c = state.p.custom!;
+  const esc = (t: string) => t.replace(/[&<>"]/g, ch => `&#${ch.charCodeAt(0)};`);
+  screen('ficha', `
+    <header><button class="round back" aria-label="Volver">⬅️</button><span></span><span></span></header>
+    <div class="pic fich">${customSvg(c)}</div>
+    <h2>${esc(c.name)}</h2>
+    <p class="fact">Es el dino que has creado tú.</p>
+    <div class="row"><button class="big roar" aria-label="Escuchar">🔊</button></div>`);
+  tap('.back', album);
+  tap('.roar', () => say(`Este es ${c.name}, tu dino.`));
+  say(`Este es ${c.name}, tu dino.`);
 }
 
 function parents() {

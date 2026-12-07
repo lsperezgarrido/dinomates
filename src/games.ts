@@ -1,7 +1,7 @@
 import { SPECIES, dino, wear, ACCESSORIES, BASE_ACC } from './dino';
 import { say, tune, chomp, roar } from './audio';
 import { LEVELS, options, rnd, shuffle } from './questions';
-import { save } from './store';
+import { save, type CustomDino } from './store';
 import { arena, type Item } from './arena';
 import { reward } from './rewards';
 import { ROUND, app, state, nav, screen, el, tap, world, bubbles, heroHtml, later, celebrate, accOwned, extraAcc } from './core';
@@ -989,7 +989,297 @@ const charts = (lvl: number): Round => {
     board, opts: numOpts(ans, [-1, 1, 2, -2]),
   };
 };
-/* ---------- Menú ---------- */
+/* ---------- Dinosaurios y ciencia (tanda 2) ---------- */
+function puzzle() {
+  const g = { id: 'puzzle' }, dims = [[2, 2], [3, 2], [3, 3]][lvlOf(g.id, 3)];
+  const [cols, rows] = dims, total = cols * rows;
+  let n = 0, first = 0;
+  const round = (prev = 0) => {
+    let a = pick(ALL);
+    for (let i = 0; i < 12 && a === prev; i++) a = pick(ALL);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150">${SPECIES[a].art}</svg>`;
+    const uri = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    const tiles = shuffle(Array.from({ length: total }, (_, i) => i));
+    if (tiles.every((v, i) => v === i)) [tiles[0], tiles[1]] = [tiles[1], tiles[0]];
+    let sel = -1, mistakes = 0;
+    screen('puzzle', `
+      <header><button class="round back" aria-label="Juegos">🎮</button>
+        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+        <button class="round speak" aria-label="Repetir">🔊</button></header>
+      <div class="puzzle-ref">${dino(a)}</div>
+      <div class="puzzle-grid" style="--cols:${cols}"></div>
+      <button class="hint hint2" aria-label="Ayuda">💡</button>`);
+    const done = () => tiles.every((v, i) => v === i);
+    const render = () => {
+      el('.puzzle-grid').innerHTML = tiles.map((p, i) => {
+        const x = (p % cols) / (cols - 1) * 100, y = Math.floor(p / cols) / (rows - 1) * 100;
+        return `<button class="ptile ${i === sel ? 'sel' : ''}" data-i="${i}" aria-label="Pieza"
+          style="background-image:url('${uri}');background-size:${cols * 100}% ${rows * 100}%;background-position:${x}% ${y}%"></button>`;
+      }).join('');
+      tap('.ptile', b => choose(Number(b.dataset.i)));
+    };
+    const finish = () => {
+      tune([523, 659, 784, 1047]); say(`¡Es un ${SPECIES[a].name}!`);
+      el('.dots').children[n].classList.add('done');
+      if (!mistakes) first++;
+      later(() => {
+        if (n + 1 < ROUND) return round(a);
+        if (first >= 4) bump(g.id, 3);
+        reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+      }, 2200);
+    };
+    const choose = (i: number) => {
+      if (sel < 0) { sel = i; render(); return; }
+      if (sel === i) { sel = -1; render(); return; }
+      [tiles[sel], tiles[i]] = [tiles[i], tiles[sel]];
+      sel = -1; render(); tune([523, 660]);
+      if (done()) finish();
+    };
+    tap('.back', menu);
+    tap('.speak', () => say('Toca dos piezas para cambiarlas. Forma el dino.'));
+    tap('.hint', () => {
+      const i = tiles.findIndex((v, k) => v !== k);
+      if (i < 0) return;
+      const j = tiles.indexOf(i);
+      [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+      mistakes++; render(); say('Mira, esta pieza va aquí.');
+      if (done()) finish();
+    });
+    render();
+    say('Toca dos piezas para cambiarlas. Forma el dino.');
+  };
+  round();
+}
+
+function skeleton() {
+  const g = { id: 'skeleton' };
+  const slots = [[50, 18], [38, 40], [62, 40], [36, 70], [64, 70]];
+  let n = 0, first = 0;
+  const round = () => {
+    let a = pick(ALL);
+    screen('skeleton', `
+      <header><button class="round back" aria-label="Juegos">🎮</button>
+        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🦴</i>`).join('')}</div>
+        <button class="round speak" aria-label="Repetir">🔊</button></header>
+      <div class="skeleton-stage">
+        <div class="sk-shape">${dino(a, 'fossil')}</div>
+        ${slots.map(([x, y], i) => `<i class="bone-slot" data-i="${i}" style="left:${x}%;top:${y}%"></i>`).join('')}
+        ${slots.map((_, i) => `<button class="bone" data-i="${i}" aria-label="Hueso"
+          style="left:${8 + (i % 3) * 28}%;top:${82 + Math.floor(i / 3) * 12}%">🦴</button>`).join('')}
+      </div>`);
+    let drag: HTMLElement | null = null, offX = 0, offY = 0, placed = 0;
+    tap('.back', menu);
+    tap('.speak', () => say('Arrastra cada hueso a su sitio.'));
+    const stage = el('.skeleton-stage');
+    stage.onpointerdown = e => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('.bone');
+      if (!b || b.classList.contains('fixed')) return;
+      const r = b.getBoundingClientRect();
+      offX = e.clientX - r.left; offY = e.clientY - r.top;
+      drag = b; b.classList.add('dragging'); b.setPointerCapture(e.pointerId);
+    };
+    stage.onpointermove = e => {
+      if (!drag) return;
+      const r = stage.getBoundingClientRect();
+      drag.style.left = (e.clientX - r.left - offX) + 'px';
+      drag.style.top = (e.clientY - r.top - offY) + 'px';
+    };
+    const finish = () => {
+      tune([523, 659, 784, 1047]); say(`¡Esqueleto listo! Es un ${SPECIES[a].name}.`);
+      el('.dots').children[n].classList.add('done');
+      later(() => {
+        if (n + 1 < ROUND) return round();
+        bump(g.id, 1);
+        reward(3, () => { n = 0; round(); }, menu);
+      }, 2400);
+    };
+    stage.onpointerup = e => {
+      if (!drag) return;
+      const t = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+      const slot = t?.closest<HTMLElement>('.bone-slot');
+      if (slot && !slot.classList.contains('filled')) {
+        slot.classList.add('filled');
+        drag.classList.remove('dragging'); drag.classList.add('fixed');
+        drag.style.left = ''; drag.style.top = '';
+        slot.appendChild(drag);
+        drag = null; placed++; tune([523, 660]);
+        if (placed === slots.length) finish();
+      } else {
+        drag.classList.remove('dragging'); drag = null;
+      }
+    };
+    say('Arrastra cada hueso a su sitio.');
+  };
+  round();
+}
+
+function incubator() {
+  const g = { id: 'incubator' }, base = [3, 5, 10, 15][lvlOf(g.id, 4)];
+  let n = 0, first = 0;
+  const round = () => {
+    const t = base + (n ? rnd(-1, 1) : 0);
+    let taps = 0, hint = false;
+    screen('incubator', `
+      <header><button class="round back" aria-label="Juegos">🎮</button>
+        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+        <button class="round speak" aria-label="Repetir">🔊</button></header>
+      <div class="incu"><button class="egg-big" aria-label="Tocar huevo">🥚</button>
+        <p class="incu-count"><b class="count">0</b> / ${t}</p></div>
+      <button class="hint hint2" aria-label="Ayuda">💡</button>`);
+    const hit = () => {
+      if (taps >= t) return;
+      taps++; el('.count').textContent = String(taps);
+      const egg = el('.egg-big');
+      egg.classList.remove('wiggle'); void egg.offsetWidth; egg.classList.add('wiggle');
+      tune([400 + taps * 12]); say(String(taps));
+      if (taps === t) {
+        egg.textContent = '🐣';
+        say('¡Ha nacido!'); tune([523, 659, 784, 1047]);
+        el('.dots').children[n].classList.add('done');
+        if (!hint) first++;
+        later(() => {
+          if (n + 1 < ROUND) return round();
+          if (first >= 4) bump(g.id, 4);
+          reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+        }, 2400);
+      }
+    };
+    tap('.back', menu);
+    tap('.speak', () => say(`Toca el huevo ${t} veces para que nazca.`));
+    tap('.egg-big', hit);
+    tap('.hint', () => { hint = true; taps = t - 1; hit(); });
+    say(`Toca el huevo ${t} veces para que nazca.`);
+  };
+  round();
+}
+
+const TIMES: [string, number, string][] = [
+  ['Dunkleosteus', 360, 'Devónico'], ['Dimetrodon', 280, 'Pérmico'],
+  ['Estegosaurio', 150, 'Jurásico'], ['Braquiosaurio', 150, 'Jurásico'],
+  ['Diplodocus', 150, 'Jurásico'], ['Apatosaurio', 150, 'Jurásico'],
+  ['Espinosaurio', 100, 'Cretácico'], ['Plesiosaurio', 100, 'Cretácico'],
+  ['Argentinosaurio', 100, 'Cretácico'], ['Giganotosaurio', 99, 'Cretácico'],
+  ['Carnotauro', 95, 'Cretácico'], ['Pteranodon', 80, 'Cretácico'],
+  ['Anquilosaurio', 76, 'Cretácico'], ['Parasaurolofus', 76, 'Cretácico'],
+  ['Velociraptor', 75, 'Cretácico'], ['Mosasaurus', 70, 'Cretácico'],
+  ['Tiranosaurio', 68, 'Cretácico'], ['Triceratops', 68, 'Cretácico'],
+  ['Megalodón', 15, 'Mioceno'], ['Mamut', 4, 'Pleistoceno'], ['Smilodon', 2, 'Pleistoceno'],
+];
+const TIME_MAP = new Map<number, [number, string]>(TIMES.map(([nm, age, era]) =>
+  [SPECIES.findIndex(s => s.name === nm), [age, era]] as [number, [number, string]]).filter(([i]) => i >= 0));
+const TIME_IDS = [...TIME_MAP.keys()];
+const timeline = (lvl: number): Round => {
+  const [a, b] = sample(TIME_IDS, 2), ea = TIME_MAP.get(a)!, eb = TIME_MAP.get(b)!;
+  const mode = lvl === 0 ? 'before' : lvl === 1 ? 'after' : lvl === 2 ? 'age' : pick(['before', 'after', 'age']);
+  if (mode === 'age') {
+    const id = Math.random() < .5 ? a : b, [age, era] = TIME_MAP.get(id)!;
+    return {
+      key: `TA${id}`, say: `¿Hace cuántos millones de años vivió ${SPECIES[id].name}?`,
+      thanks: `Hace ${age} millones de años, en el ${era}.`,
+      board: `<div class="prompt">🦕 ${era}</div><div class="pic">${dino(id)}</div>`,
+      opts: numOpts(age, [-10, 10, -50, 50, -1, 1]),
+      help: box => { box.innerHTML = `<p class="arrow">🕰️ ${age} millones de años</p>`; },
+    };
+  }
+  const older = ea[0] > eb[0] ? a : b, newer = older === a ? b : a;
+  const target = mode === 'before' ? older : newer;
+  return {
+    key: `T${mode}${a}${b}`, say: `¿Quién vivió ${mode === 'before' ? 'antes' : 'más cerca de nosotros'}, ${SPECIES[a].name} o ${SPECIES[b].name}?`,
+    thanks: `Fue ${SPECIES[target].name}.`,
+    board: `<div class="prompt">🦕 ⬅️ tiempo ➡️ 🦖</div><div class="row-help">${dino(a)}${dino(b)}</div>`,
+    opts: shuffle([target, target === a ? b : a].map(i => ({ html: dino(i), ok: i === target, say: SPECIES[i].name }))),
+    help: box => { box.innerHTML = `<p class="arrow">${SPECIES[a].name}: ${ea[0]} M · ${SPECIES[b].name}: ${eb[0]} M</p>`; },
+  };
+};const REFS: [string, string, number][] = [['🧒', 'niños', 1], ['🚗', 'coches', 4], ['🚌', 'autobuses', 12]];
+const howFit = (lvl: number): Round => {
+  const r = lvl === 0 ? REFS[0] : pick(REFS);
+  const pool = ALL.filter(i => SPECIES[i].size >= r[2]);
+  const a = pick(pool.length ? pool : ALL);
+  const ans = Math.max(1, Math.round(SPECIES[a].size / r[2]));
+  return {
+    key: `F${r[1]}${a}`, say: `¿Cuántos ${r[1]} caben en ${SPECIES[a].name}?`, thanks: `Caben ${ans}.`,
+    board: `<div class="prompt">${r[0]} ➡️ <span class="mini inl">${dino(a)}</span> ❓</div><div class="row-help">${chip(SPECIES[a].size)} m entre ${r[2]} m</div>`,
+    opts: numOpts(ans, [-1, 1, 2, -2]),
+    help: box => { box.innerHTML = `<p class="arrow">${SPECIES[a].size} m ÷ ${r[2]} m = ${ans}</p>`; },
+  };
+};
+
+const CARN = ALL.filter(i => SPECIES[i].meat && !SPECIES[i].omni);
+const HERB = ALL.filter(i => !SPECIES[i].meat && !SPECIES[i].omni);
+const foodChain = (lvl: number): Round => {
+  const c = pick(CARN);
+  const same = HERB.filter(i => SPECIES[i].habitat === SPECIES[c].habitat);
+  const h = pick(same.length && lvl === 0 ? same : HERB);
+  const other = pick(HERB.filter(i => i !== h));
+  return {
+    key: `A${c}${h}`, say: `¿Quién se come a ${SPECIES[h].name}?`, thanks: `${SPECIES[c].name} se come a ${SPECIES[h].name}.`,
+    board: `<div class="prompt">🍽️</div><div class="row-help">${dino(h)} ➡️ ❓</div>`,
+    opts: shuffle([c, other].map(i => ({ html: dino(i), ok: i === c, say: SPECIES[i].name }))),
+    help: box => { box.innerHTML = '<p class="arrow">🍖 come a 🌿</p>'; },
+  };
+};
+
+const mapGame = (lvl: number): Round => {
+  const a = pick(ALL), sp = SPECIES[a];
+  const home = HOMES.find(h => h[0] === sp.habitat)!;
+  return {
+    key: `MAP${a}`, say: `¿Dónde vivía ${sp.name}?`, thanks: `${sp.name} vivía en ${home[2]}.`,
+    board: `<div class="prompt">🗺️</div><div class="map-pic">${dino(a)}</div>`,
+    opts: HOMES.map(h => ({ html: `<span class="em">${h[1]}</span>`, ok: h[0] === sp.habitat, say: `Ahí vive ${h[2]}` })),
+  };
+};
+
+export const customSvg = (c: CustomDino) => {
+  const col = c.color || '#5a9e48';
+  const heads = [
+    `<circle cx="152" cy="54" r="26" fill="${col}"/>`,
+    `<path d="M130 70Q146 32 178 34L196 56Q186 76 152 76z" fill="${col}"/>`,
+    `<ellipse cx="158" cy="50" rx="34" ry="22" fill="${col}"/>`,
+  ];
+  const bodies = [
+    `<ellipse cx="90" cy="88" rx="52" ry="32" fill="${col}"/>`,
+    `<ellipse cx="90" cy="88" rx="38" ry="40" fill="${col}"/>`,
+    `<path d="M40 88Q70 50 130 58Q160 64 156 104Q120 126 60 112z" fill="${col}"/>`,
+  ];
+  const tails = [
+    `<path d="M52 86Q20 84 6 108Q38 112 62 104z" fill="${col}"/>`,
+    `<path d="M54 88Q22 70 4 52Q26 96 62 106z" fill="${col}"/>`,
+    `<path d="M54 90Q28 96 8 128Q42 118 66 104z" fill="${col}"/>`,
+  ];
+  const legs = `<rect x="68" y="104" width="16" height="38" rx="8" fill="${col}"/><rect x="104" y="104" width="16" height="38" rx="8" fill="${col}"/>`;
+  return `<svg viewBox="0 0 200 150" aria-hidden="true">${tails[c.tail % 3]}${bodies[c.body % 3]}${legs}${heads[c.head % 3]}
+    <circle cx="168" cy="48" r="6" fill="#fff"/><circle cx="169" cy="48" r="3" fill="#213744"/></svg>`;
+};
+
+function createDino() {
+  const esc = (t: string) => t.replace(/[&<>"]/g, ch => `&#${ch.charCodeAt(0)};`);
+  const c: CustomDino = { ...(state.p.custom ?? { name: '', head: 0, body: 0, tail: 0, color: '#5a9e48' }) };
+  const colors = [['verde', '#5a9e48'], ['azul', '#2f86bd'], ['naranja', '#e8662c'], ['rosa', '#d9709a'], ['morado', '#7b78c9']];
+  const row = (label: string, cls: string, n: number) =>
+    `<div class="create-row"><b>${label}</b>${Array.from({ length: n }, (_, i) =>
+      `<button class="${cls}" data-i="${i}" aria-label="${label} ${i + 1}">${i + 1}</button>`).join('')}</div>`;
+  screen('create', `
+    <header><button class="round back" aria-label="Juegos">🎮</button><b>Tu dino</b><span></span></header>
+    <div class="cpreview" id="cpreview">${customSvg(c)}</div>
+    ${row('Cabeza', 'head', 3)}${row('Cuerpo', 'body', 3)}${row('Cola', 'tail', 3)}
+    <div class="create-row"><b>Color</b>${colors.map(([nm, hex]) =>
+      `<button class="color" data-c="${hex}" aria-label="${nm}" style="background:${hex}"></button>`).join('')}</div>
+    <label class="text">Nombre <input class="cname" value="${esc(c.name)}" maxlength="12" placeholder="Mi dino"></label>
+    <button class="big csave" aria-label="Guardar">💾</button>`);
+  const draw = () => { el('#cpreview').innerHTML = customSvg(c); };
+  tap('.back', menu);
+  tap('button.head', b => { c.head = Number(b.dataset.i); draw(); tune([523, 659]); });
+  tap('button.body', b => { c.body = Number(b.dataset.i); draw(); tune([523, 659]); });
+  tap('button.tail', b => { c.tail = Number(b.dataset.i); draw(); tune([523, 659]); });
+  tap('.color', b => { c.color = b.dataset.c!; draw(); tune([523, 659]); });
+  tap('.csave', () => {
+    c.name = el<HTMLInputElement>('.cname').value.trim() || 'Mi dino';
+    state.p.custom = { ...c }; save(state.p);
+    tune([523, 659, 784, 1047]); say(`¡Guardado! ${c.name} está en tu álbum.`);
+    el('.csave').textContent = '✔';
+  });
+  say('Elige la cabeza, el cuerpo, la cola y el color. Luego ponle nombre.');
+}/* ---------- Menú ---------- */
 export const GAMES: Game[] = [
   { id: 'whois', name: '¿Quién es?', icon: '🔦', color: '#ffd45c', levels: 3, round: whois },
   { id: 'where', name: 'Casa y comida', icon: '🏡', color: '#8fd66b', levels: 3, round: where },
@@ -1022,6 +1312,14 @@ export const GAMES: Game[] = [
   { id: 'elapsed', name: 'Horas que pasan', icon: '⏰', color: '#ffb3c7', levels: 4, round: elapsed },
   { id: 'symmetry', name: 'Simetría de dino', icon: '🧩', color: '#79b8ff', levels: 3, round: symmetry },
   { id: 'charts', name: 'Gráficos de dinos', icon: '📊', color: '#e8c07d', levels: 4, round: charts },
+  { id: 'puzzle', name: 'Rompecabezas', icon: '🧩', color: '#b5e655', start: puzzle },
+  { id: 'skeleton', name: 'Arma el esqueleto', icon: '🦴', color: '#e0b27a', start: skeleton },
+  { id: 'incubator', name: 'Incubadora', icon: '🥚', color: '#ffd45c', start: incubator },
+  { id: 'timeline', name: 'Línea del tiempo', icon: '🕰️', color: '#c7a6ff', levels: 4, round: timeline },
+  { id: 'fit', name: '¿Cuántos caben?', icon: '🧒', color: '#7fdcc4', levels: 4, round: howFit },
+  { id: 'chain', name: 'Cadena alimentaria', icon: '🍽️', color: '#ffb3c7', levels: 3, round: foodChain },
+  { id: 'map', name: 'Mapa de dinosaurios', icon: '🗺️', color: '#8fd66b', levels: 3, round: mapGame },
+  { id: 'create', name: 'Crea tu dino', icon: '🎨', color: '#ff8f8f', start: createDino },
 ];
 
 export function menu() {
