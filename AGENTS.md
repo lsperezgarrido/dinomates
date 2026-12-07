@@ -1,0 +1,91 @@
+# AGENTS.md — DinoMates
+
+Juego educativo de matemáticas y dinosaurios para un niño de 4 años que **aún no lee**, pero cuenta hasta 9999,
+suma con dos cifras y le gustan mucho los dinosaurios (su favorito es el Mosasaurus). Se usa como **PWA instalada
+en un móvil Android**. Todo el texto de la interfaz y de la voz está en **español de España**.
+
+## Comandos
+- `npm install`
+- `npm run dev` — servidor de desarrollo
+- `npm run build` — `tsc` + Vite; genera la PWA en `dist/` (service worker y manifiesto con `vite-plugin-pwa`)
+- `npx vite build --mode single` — un único HTML en `dist-single/index.html` (sin PWA); útil para probar con
+  Playwright abriendo `file://…/dist-single/index.html`
+- No hay tests automáticos ni linter (Playwright está instalado como dependencia de desarrollo para las revisiones
+  manuales). Antes de dar algo por hecho: `npx tsc --noEmit` y recorrer la pantalla afectada en un viewport de móvil
+  (por ejemplo 360×680) con Playwright, mirando capturas y errores de consola.
+
+## Estructura (`src/`)
+| Archivo | Contenido |
+|---|---|
+| `main.ts` | Inicio, mapa de niveles de cuentas, partida de cuentas, álbum, ficha, zona de padres, grabación de voz |
+| `games.ts` | Menú 🎮 y todos los juegos (motor de burbujas, motor de rascar, memoria, reloj, fósiles, cuidar al dino…) |
+| `questions.ts` | Generadores de las cuentas por nivel (`LEVELS`), `options()`, `rnd()`, `shuffle()` |
+| `help.ts` | Ayudas visuales de las cuentas (huevos, bloques de 10, saltos, centenas) |
+| `dino.ts` | Los animales: arte SVG, datos (`SPECIES`), complementos (`ACCESSORIES`), `dino()` y `wear()` |
+| `arena.ts` | Escenario donde el niño arrastra a su animal con el dedo hasta una burbuja |
+| `rewards.ts` | Pantalla de premio (nace un animal) y merienda para contar de 1 en 1, 2, 5, 10 o 100 |
+| `core.ts` | Estado global (`state.p`), `screen()`, `tap()`, `el()`, `later()`, `nav`, botón atrás del móvil |
+| `audio.ts` | Voz del navegador (`say`), grabaciones de casa (`cheer`), tonos y sonidos sintéticos |
+| `store.ts` | Progreso en `localStorage` (clave `dinomates-v1`) |
+| `style.css` | Todos los estilos |
+
+## Reglas de diseño (no romper)
+- **Sin lectura obligatoria.** Cada pregunta se dice en voz alta y se apoya en dibujos o números. El texto en
+  pantalla es opcional (los números sí los lee).
+- **Sin cronómetros, vidas ni "game over".** Si falla, se anima y se muestra una ayuda (💡). Una ronda son 5 preguntas.
+- **Botones grandes** (mínimo ~60 px) y manejo táctil; nada de teclado.
+- **Sin anuncios, enlaces externos ni compras.** Todo funciona sin conexión.
+- Cada ronda terminada da un animal nuevo (`state.p.stickers++` en `rewards.ts`) y una merienda. El primero
+  (Mosasaurus) viene de regalo y hay 43 en total; cuando la colección está completa, el premio es uno de los que ya
+  tiene y se dice "te saluda".
+- Los juegos suben de nivel solos: `state.p.gl[id]` sube cuando acierta 4 de 5 a la primera.
+- Tono infantil: nada de iconos "serios" (se cambió la balanza ⚖️ por un elefante 🐘).
+
+## Cómo se añade…
+**Un animal** (`dino.ts`): añadir una entrada a `EXTRA` (o `BASE`) con `name`, `habitat`, `meat` y `art`, y **la fila
+correspondiente en el mismo orden en `META`**: `[tamaño en m, curiosidad, [x, y] del ojo, nombre de color o '', color hex]`.
+El ojo se usa para colocar los complementos. Opcional: `OMNI` (dieta variada, no se pregunta "¿qué come?") y
+`WING` (medida con alas abiertas, no entra en "cuántos caben"). Añadir también una fila en `ROARS` de `audio.ts`
+**en la misma posición**: `roar(i)` usa el índice del animal, así que insertar uno en medio desplaza todos los
+rugidos posteriores. Dibujar mirando a la **derecha** en un `viewBox` de 200×150 y revisar el resultado renderizado,
+no solo el código. Los tamaños son enteros y aproximados. El total actual es de 43 animales, y `BASE` + `EXTRA` y
+`META` deben seguir teniendo la misma longitud.
+
+**Un juego con burbujas** (`games.ts`): escribir `(lvl) => Round` y añadirlo a `GAMES` con `levels`. `Round` lleva
+`key` (identificador para no repetir la misma pregunta seguida), `say`, `board` (HTML), `opts` (`{html, ok, say?}`), y
+opcionalmente `help`, `after`, `setup`, `thanks`. El motor `runQuiz` ya gestiona fallos, ayuda, premio y subida de
+nivel. Para rascar tierra, usar `runScratch` + `dirt()`; los juegos con pantalla propia (memoria, reloj, fósiles,
+cuidar) llevan `start`. Los juegos con `start` no usan `state.p.gl` automáticamente: si tienen niveles, los suben
+ellos con `bump(id, max)`.
+
+**Un nivel de cuentas** (`questions.ts`): **añadir siempre al final** de `LEVELS`. El progreso guardado usa la posición
+del nivel; reordenar rompe el avance de quien ya juega. Ahora hay 17 niveles, y `unlocked` guarda cuántos hay
+desbloqueados (empieza en 1), así que subir el total no rompe partidas antiguas.
+
+## Trampas conocidas
+- **El nombre de clase de `screen('nombre', …)` se aplica a `<main id="app">`.** Si coincide con una clase interior
+  (pasó con `dig`), los estilos se pisan. Por eso la pantalla de fósiles se llama `digging`.
+- **Progreso guardado:** `store.ts` fusiona lo guardado con los valores por defecto, así que se pueden añadir campos
+  nuevos sin romper datos antiguos. No cambiar el significado de los existentes ni la clave `dinomates-v1`.
+- **Botón atrás de Android:** `core.ts` mete una entrada en el historial al salir del inicio y, al pulsar atrás, hace clic
+  en `.back` (o `.next` en el premio). Toda pantalla nueva que no sea el inicio debe tener un `.back`.
+- **Voz:** usa `speechSynthesis` con la voz del móvil y el tono subido (parámetro de padres). Cada `say()` cancela
+  la anterior. En escritorio sin voces en español no suena nada: no es un fallo.
+- **`later()` en vez de `setTimeout`** para pasar de pregunta: `screen()` cancela los temporizadores al cambiar de pantalla.
+- **Rugidos:** los sonidos son sintéticos e inventados y **no se parecen a los reales**; el juego "Rugidos" se retiró porque
+  confundía al niño. Siguen sonando en la ficha, el premio y los fósiles. No presentarlos como sonidos reales.
+- **Exactitud:** Mosasaurus, Plesiosaurio, Pteranodon, Megalodón, Dimetrodon, Mamut y otros no son dinosaurios; las fichas
+  lo dicen cuando procede. Mantener las curiosidades verificables y cortas.
+- **Sin descargas externas:** el entorno de desarrollo habitual no permite bajar imágenes o sonidos; todo es SVG, emoji,
+  CSS y Web Audio propios.
+- Los emojis nuevos (🪺 🪨 🦣) requieren un móvil reciente.
+
+## Publicar
+Subir `dist/` a un alojamiento con HTTPS (Netlify, Cloudflare Pages, GitHub Pages) en la **misma dirección** para
+conservar el progreso (el `localStorage` depende del origen). Tras actualizar, cerrar la app del móvil y abrirla
+dos veces (el service worker se activa en la segunda).
+
+## Pendiente / ideas
+- Probar en un móvil real: tacto, voz, micrófono y la instalación de la PWA.
+- Sonidos o voz grabados en casa para sustituir a los sintéticos (la zona de padres ya graba hasta 3 felicitaciones).
+- Más juegos de rascar (reloj, esqueleto que se completa) y ritmo de desbloqueo de animales (ahora uno por ronda).

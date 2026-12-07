@@ -1,0 +1,823 @@
+import { SPECIES, dino, wear, ACCESSORIES } from './dino';
+import { say, tune, chomp, roar } from './audio';
+import { LEVELS, options, rnd, shuffle } from './questions';
+import { save } from './store';
+import { arena, type Item } from './arena';
+import { reward } from './rewards';
+import { ROUND, app, state, nav, screen, el, tap, world, bubbles, heroHtml, later, celebrate } from './core';
+
+/* ---------- Tipos y utilidades ---------- */
+interface Opt { html: string; ok: boolean; say?: string }
+interface Round {
+  key: string; say: string; board: string; opts: Opt[];
+  thanks?: string;
+  help?: (box: HTMLElement) => void;
+  after?: (board: HTMLElement) => void;
+  setup?: (board: HTMLElement) => void;
+}
+export interface Game { id: string; name: string; icon: string; color: string; levels?: number; round?: (lvl: number) => Round; start?: () => void }
+
+const pick = <T>(a: T[]): T => a[rnd(0, a.length - 1)];
+const sample = <T>(a: T[], n: number): T[] => shuffle([...a]).slice(0, n);
+const ALL = SPECIES.map((_, i) => i);
+const lvlOf = (id: string, max: number) => Math.min(state.p.gl[id] ?? 0, max - 1);
+const bump = (id: string, max: number) => { state.p.gl[id] = Math.min((state.p.gl[id] ?? 0) + 1, max - 1); save(state.p); };
+const PRAISE = ['¡Yupi!', '¡Bieeen!', '¡Eres un crack!', '¡Toma ya!', '¡Genial!', '¡Muy bien!'];
+const numOpts = (ans: number, near: number[]): Opt[] => options(ans, near).map(v => ({ html: String(v), ok: v === ans }));
+const stars = (first: number) => (first >= ROUND ? 3 : first >= 3 ? 2 : 1);
+const chip = (v: number | string) => `<b class="chip">${v}</b>`;
+const pic = (i: number) => `<div class="pic">${dino(i)}</div>`;
+
+/* ---------- Motor de preguntas con burbujas ---------- */
+function runQuiz(g: Game, n = 0, firstTry = 0, prev = '') {
+  const max = g.levels ?? 1, lvl = lvlOf(g.id, max);
+  let r = g.round!(lvl);
+  for (let i = 0; i < 15 && r.key === prev; i++) r = g.round!(lvl);
+  let mistakes = 0, solved = false;
+  const slots = r.opts.length === 2 ? ['b3', 'b4'] : ['b0', 'b1', 'b2'];
+  screen('game', `
+    <header><button class="round back" aria-label="Juegos">🎮</button>
+      <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+      <button class="round speak" aria-label="Repetir">🔊</button></header>
+    <div class="board">${r.board}<div class="help"></div></div>
+    <div class="arena ${world()}">${bubbles}
+      ${r.opts.map((o, i) => `<button class="bubble ${slots[i]}" data-i="${i}">${o.html}</button>`).join('')}
+      ${heroHtml()}${r.help ? '<button class="hint" aria-label="Ayuda">💡</button>' : ''}</div>`);
+  const help = () => { const box = el('.help'); if (r.help && !box.childElementCount) r.help(box); };
+  r.setup?.(el('.board'));
+  say(r.say);
+  tap('.back', menu);
+  tap('.speak', () => say(r.say));
+  if (r.help) { tap('.hint', help); el('.hint').onpointerdown = e => e.stopPropagation(); }
+
+  const answer = (b: HTMLElement) => {
+    if (solved) return;
+    const o = r.opts[Number(b.dataset.i)];
+    if (!o.ok) {
+      mistakes++;
+      b.classList.add('off');
+      tune([260, 220]);
+      say(o.say ? `${o.say}. ¡Casi! Prueba otra vez.` : '¡Casi! Prueba otra vez.');
+      help();
+      return;
+    }
+    solved = true;
+    chomp();
+    b.classList.add('eaten');
+    el('.hero-move').classList.add('happy');
+    r.after?.(el('.board'));
+    el('.dots').children[n].classList.add('done');
+    tune([523, 659, 784, 1047]);
+    celebrate(pick(PRAISE), r.thanks);
+    const score = firstTry + (mistakes === 0 ? 1 : 0);
+    later(() => {
+      if (n + 1 < ROUND) return runQuiz(g, n + 1, score, r.key);
+      if (score >= 4) bump(g.id, max);
+      reward(stars(score), () => runQuiz(g), menu);
+    }, 2400);
+  };
+  const items: Item[] = [...app.querySelectorAll<HTMLElement>('.bubble')]
+    .map(b => ({ el: b, x: 0, y: 0, eat: () => answer(b) }));
+  state.stop = arena(el('.arena'), el('.hero-move'), items);
+}
+
+/* ---------- Dinosaurios ---------- */
+const whois = (lvl: number): Round => {
+  const mode = lvl === 0 ? 'shadow' : lvl === 1 ? 'name' : pick(['shadow', 'name']);
+  const a = pick(ALL), sp = SPECIES[a];
+  const similar = ALL.filter(i => i !== a && SPECIES[i].habitat === sp.habitat && SPECIES[i].meat === sp.meat);
+  const pool = lvl >= 2 && similar.length >= 2 ? similar : ALL.filter(i => i !== a);
+  const ids = shuffle([a, ...sample(pool, 2)]);
+  const opts = ids.map(i => ({ html: dino(i), ok: i === a, say: `Ese es ${SPECIES[i].name}` }));
+  const clue = (box: HTMLElement) => {
+    box.innerHTML = `<p class="arrow">${{ sea: '🌊', land: '🌳', sky: '☁️' }[sp.habitat]} ${sp.meat ? '🍖' : '🌿'}</p>`;
+  };
+  if (mode === 'shadow') {
+    return { key: `s${ids}`, say: '¿Quién es este dino?', board: `<div class="pic">${dino(a, 'shadow')}</div>`, opts,
+      help: clue, thanks: `¡Es ${sp.name}!`, after: b => { b.querySelector('.pic')!.innerHTML = dino(a); } };
+  }
+  return { key: `n${ids}`, say: `Toca a ${sp.name}`, opts, help: clue, thanks: `¡Muy bien! Es ${sp.name}.`,
+    board: `<div class="name">${sp.name}</div><button class="listen" aria-label="Escuchar">🔊</button>`,
+    setup: b => { b.querySelector<HTMLElement>('.listen')!.onclick = () => say(`Toca a ${sp.name}`); } };
+};
+
+const HOMES = [['sea', '🌊', 'el mar'], ['land', '🌳', 'la tierra'], ['sky', '☁️', 'el cielo']] as const;
+const where = (lvl: number): Round => {
+  const kind = lvl === 0 ? 'home' : lvl === 1 ? 'diet' : pick(['home', 'diet']);
+  const a = pick(kind === 'diet' ? ALL.filter(i => !SPECIES[i].omni) : ALL), sp = SPECIES[a];
+  const board = `${pic(a)}<div class="name">${sp.name}</div>`;
+  if (kind === 'home') {
+    const home = HOMES.find(h => h[0] === sp.habitat)!;
+    return { key: `h${a}`, board, say: `¿Dónde vive ${sp.name}?`, thanks: `${sp.name} vive en ${home[2]}.`,
+      opts: HOMES.map(h => ({ html: `<span class="em">${h[1]}</span>`, ok: h[0] === sp.habitat, say: `Ahí vive ${h[2] === 'el mar' ? 'un pez' : h[2] === 'el cielo' ? 'un pájaro' : 'un animal de tierra'}` })) };
+  }
+  return { key: `d${a}`, board, say: `¿Qué come ${sp.name}?`, thanks: `${sp.name} come ${sp.meat ? 'carne' : 'plantas'}.`,
+    opts: [{ html: '<span class="em">🍖</span>', ok: sp.meat, say: 'Eso es carne' }, { html: '<span class="em">🌿</span>', ok: !sp.meat, say: 'Eso son plantas' }] };
+};
+
+const bars = (ids: number[]) => {
+  const max = Math.max(...ids.map(i => SPECIES[i].size));
+  return '<div class="scale">' + ids.map(i =>
+    `<div class="bar" style="width:${Math.max(SPECIES[i].size / max * 100, 18)}%;background:${SPECIES[i].hex}"><span class="mini">${dino(i)}</span><b>${SPECIES[i].size} m</b></div>`).join('') + '</div>';
+};
+const sizes = (lvl: number): Round => {
+  if (lvl <= 1) {
+    const count = lvl === 0 ? 2 : 3;
+    let ids: number[];
+    do { ids = sample(ALL, count); } while (new Set(ids.map(i => SPECIES[i].size)).size < count ||
+      (lvl === 0 && Math.max(...ids.map(i => SPECIES[i].size)) < 2 * Math.min(...ids.map(i => SPECIES[i].size))));
+    const big = lvl === 0 || Math.random() < .5;
+    const sizesOf = ids.map(i => SPECIES[i].size);
+    const target = big ? Math.max(...sizesOf) : Math.min(...sizesOf);
+    return {
+      key: `z${ids}${big}`, board: `<div class="prompt">${big ? '📏⬆️' : '📏⬇️'}</div>`,
+      say: big ? '¿Cuál es el más grande?' : '¿Cuál es el más pequeño?',
+      thanks: big ? 'Es el más grande.' : 'Es el más pequeño.',
+      opts: ids.map(i => ({ html: dino(i), ok: SPECIES[i].size === target, say: `Ese es ${SPECIES[i].name}` })),
+      help: box => { box.innerHTML = bars(ids); },
+      after: b => { b.querySelector('.help')!.innerHTML = bars(ids); },
+    };
+  }
+  let b = 0, s = 0;
+  do { b = pick(ALL); s = pick(ALL); } while (b === s || SPECIES[b].wing || SPECIES[s].wing || SPECIES[b].size % SPECIES[s].size !== 0 ||
+    SPECIES[b].size / SPECIES[s].size < 2 || SPECIES[b].size / SPECIES[s].size > 12);
+  const ans = SPECIES[b].size / SPECIES[s].size;
+  return {
+    key: `c${b}${s}`, say: `¿Cuántos ${SPECIES[s].name} caben en ${SPECIES[b].name}?`, thanks: `Caben ${ans}.`,
+    board: `<div class="prompt"><span class="mini inl">${dino(s)}</span> ➡️ <span class="mini inl">${dino(b)}</span> ❓</div>${bars([b, s])}`,
+    opts: numOpts(ans, [-1, 1, 2, 3]),
+    help: box => { box.innerHTML = `<div class="row-help">${Array(ans).fill(`<span class="mini inl">${dino(s)}</span>`).join('')}</div>`; },
+  };
+};
+
+/* ---------- Números ---------- */
+function digitsHelp(nums: number[], box: HTMLElement) {
+  const L = Math.max(...nums.map(n => String(n).length));
+  const strs = nums.map(n => String(n).padStart(L, ' '));
+  let k = 0;
+  while (k < L && strs.every(s => s[k] === strs[0][k])) k++;
+  box.innerHTML = strs.map(s => `<div class="row-help">${[...s].map((c, i) => `<b class="chip ${i === k ? 'hl' : ''}">${c === ' ' ? '&nbsp;' : c}</b>`).join('')}</div>`).join('');
+}
+
+const compare = (lvl: number): Round => {
+  const max = [20, 100, 1000, 9999][lvl], count = lvl === 0 ? 2 : 3;
+  const nums = new Set<number>();
+  const base = rnd(Math.floor(max / 10) + 1, max - 100 > 0 ? max - 100 : max);
+  while (nums.size < count) nums.add(lvl === 3 ? base + rnd(0, 99) : rnd(1, max));
+  const list = [...nums], big = lvl === 0 || Math.random() < .5;
+  const target = big ? Math.max(...list) : Math.min(...list);
+  return {
+    key: `${list}${big}`, say: `¿Cuál es el número más ${big ? 'grande' : 'pequeño'}?`,
+    board: `<div class="prompt">${big ? '⬆️ el más grande' : '⬇️ el más pequeño'}</div>`,
+    opts: list.map(v => ({ html: String(v), ok: v === target })), thanks: `Es el ${target}.`,
+    help: box => digitsHelp(list, box),
+  };
+};
+
+const around = (lvl: number): Round => {
+  const max = [20, 100, 1000, 9999][lvl];
+  const kind = lvl === 0 ? 'after' : lvl === 1 ? pick(['after', 'before']) : lvl === 2 ? 'between' : pick(['after', 'before', 'between']);
+  const n = rnd(3, max - 2);
+  const gap = (c: string) => `<i class="${c}">?</i>`;
+  const [parts, say, ans, arrow] = kind === 'after'
+    ? [`<i>${n}</i>${gap('gap')}`, `¿Qué número viene después del ${n}?`, n + 1, '➡️ +1']
+    : kind === 'before'
+    ? [`${gap('gap')}<i>${n}</i>`, `¿Qué número va antes del ${n}?`, n - 1, '⬅️ −1']
+    : [`<i>${n - 1}</i>${gap('gap')}<i>${n + 1}</i>`, `¿Qué número va entre el ${n - 1} y el ${n + 1}?`, n, '➡️ +1'];
+  return {
+    key: `${kind}${n}`, say: say as string, thanks: `Es el ${ans}.`,
+    board: `<div class="seq">${parts}</div>`, opts: numOpts(ans as number, [-1, 1, 2, -2, 10, -10]),
+    help: box => { box.innerHTML = `<p class="arrow">${arrow}</p>`; },
+    after: b => { const g = b.querySelector('.gap')!; g.textContent = String(ans); g.className = 'res'; },
+  };
+};
+
+const pairs = (v: number) => {
+  const full = Math.floor(v / 2);
+  return Array(full).fill('<span class="pair"><i class="egg"></i><i class="egg"></i></span>').join('') +
+    (v % 2 ? '<span class="pair"><i class="egg"></i></span>' : '');
+};
+const parity = (lvl: number): Round => {
+  const PAR = { html: '<span class="pi">👬<small>PAR</small></span>' }, ODD = { html: '<span class="pi">🧍<small>IMPAR</small></span>' };
+  const tip = (box: HTMLElement) => { box.innerHTML = '<p class="arrow">👬 todos con pareja = par · 🧍 sobra uno = impar</p>'; say('Si todos tienen pareja, es par. Si sobra uno, es impar.'); };
+  if (lvl === 3) {
+    const wantEven = Math.random() < .5;
+    const good = rnd(10, 499);
+    const ans = (good % 2 === 0) === wantEven ? good : good + 1;
+    const pool: number[] = [];
+    for (let v = 10; v <= 500; v++) if ((v % 2 === 0) !== wantEven && v !== ans) pool.push(v);
+    const bad = shuffle(pool).slice(0, 2);
+    return { key: `p${ans}${bad}`, say: `¿Cuál es el número ${wantEven ? 'par' : 'impar'}?`, thanks: `El ${ans} es ${wantEven ? 'par' : 'impar'}.`,
+      board: `<div class="prompt">${wantEven ? '👬 PAR' : '🧍 IMPAR'}</div>`,
+      opts: shuffle([ans, ...bad]).map(v => ({ html: String(v), ok: v === ans })),
+      help: box => { box.innerHTML = '<p class="arrow">Mira la última cifra: 0 2 4 6 8 son pares</p>'; } };
+  }
+  const n = lvl === 0 ? rnd(1, 10) : lvl === 1 ? rnd(11, 20) : rnd(11, 99), even = n % 2 === 0;
+  const board = lvl < 2 ? `${lvl === 1 ? `<div class="prompt">${n}</div>` : ''}<div class="help2">${pairs(n)}</div>` : `<div class="prompt">${n}</div>`;
+  return { key: `q${n}`, say: `¿El ${n} es par o impar?`, thanks: `El ${n} es ${even ? 'par' : 'impar'}.`, board,
+    opts: [{ ...PAR, ok: even }, { ...ODD, ok: !even }], help: lvl < 2 ? tip : box => { box.innerHTML = `<p class="arrow">Última cifra: ${n % 10}</p>`; } };
+};
+
+const double = (lvl: number): Round => {
+  const dbl = lvl === 0 || Math.random() < .5;
+  const lim = [5, 10, 50, 250][lvl];
+  const x = dbl ? rnd(1, lim) : rnd(1, lim) * 2;
+  const ans = dbl ? x * 2 : x / 2;
+  return {
+    key: `${dbl}${x}`, say: dbl ? `¿Cuál es el doble de ${x}?` : `¿Cuál es la mitad de ${x}?`, thanks: `Es ${ans}.`,
+    board: `<div class="prompt">${dbl ? 'El doble de' : 'La mitad de'} ${chip(x)}</div>`,
+    opts: numOpts(ans, dbl ? [-x, x, -1, 1, 2] : [-1, 1, 2, -2, ans]),
+    help: box => {
+      const eggs = (v: number) => `<div class="group">${'<i class="egg"></i>'.repeat(v)}</div>`;
+      box.innerHTML = x <= 20 ? (dbl ? eggs(x) + eggs(x) : `<div class="group">${'<i class="egg"></i>'.repeat(x)}</div><p class="arrow">➗ en 2 nidos</p>`)
+        : dbl ? `<div class="row-help">${chip(x)}<em>+</em>${chip(x)}</div>` : `<p class="arrow">${chip(x)} → 2 partes iguales</p>`;
+    },
+  };
+};
+
+const SYM = [['🔴', '🟦', '🟡', '🟢', '🟣', '🟠'], ['🦕', '🦖', '🥚', '🌋', '🌴', '🦴']];
+const pattern = (lvl: number): Round => {
+  if (lvl === 3) {
+    const kind = pick(['add', 'add', 'dbl']);
+    const step = pick([2, 3, 5, 10]);
+    const seq = kind === 'dbl' ? [1, 2, 4, 8, 16] : Array.from({ length: 5 }, (_, i) => step * (i + 1));
+    const ans = seq[4];
+    return { key: `${kind}${step}`, say: '¿Qué número sigue?', thanks: `Sigue el ${ans}.`,
+      board: `<div class="seq pat">${seq.slice(0, 4).map(v => `<i>${v}</i>`).join('')}<i class="gap">?</i></div>`,
+      opts: numOpts(ans, [-1, 1, step, -step, ans]), help: box => { box.innerHTML = `<p class="arrow">${kind === 'dbl' ? '✌️ el doble' : `➡️ +${step}`}</p>`; },
+      after: b => { const g = b.querySelector('.gap')!; g.textContent = String(ans); g.className = 'res'; } };
+  }
+  const set = pick(SYM), unit = lvl === 0 ? 'AB' : lvl === 1 ? pick(['AAB', 'ABB', 'AB']) : pick(['ABC', 'AABB', 'ABC']);
+  const letters = [...new Set(unit)], syms = sample(set, letters.length + 1);
+  const map = Object.fromEntries(letters.map((l, i) => [l, syms[i]]));
+  const show = lvl === 0 ? 5 : 7;
+  const seq = Array.from({ length: show + 1 }, (_, i) => map[unit[i % unit.length]]);
+  const ans = seq[show];
+  const wrong = sample(set.filter(s => s !== ans), 2);
+  return { key: `${seq}`, say: '¿Qué sigue?', thanks: '¡Sigue ese!',
+    board: `<div class="seq pat">${seq.slice(0, show).map(s => `<i>${s}</i>`).join('')}<i class="gap">❓</i></div>`,
+    opts: shuffle([ans, ...wrong]).map(s => ({ html: `<span class="em">${s}</span>`, ok: s === ans })),
+    help: box => { box.innerHTML = `<p class="arrow">🔁 se repite: ${unit.split('').map(l => map[l]).join('')}</p>`; },
+    after: b => { const g = b.querySelector('.gap')!; g.textContent = ans; g.className = 'res'; } };
+};
+
+/* ---------- Reloj ---------- */
+function clockSvg(h: number, m: number, numbers = true): string {
+  const hd = ((h % 12) + m / 60) * 30, md = m * 6;
+  const ticks = !numbers ? '' : Array.from({ length: 12 }, (_, i) =>
+    `<line x1="100" y1="8" x2="100" y2="${i % 3 === 0 ? 22 : 17}" stroke="#2f4858" stroke-width="${i % 3 === 0 ? 5 : 3}" stroke-linecap="round" transform="rotate(${i * 30} 100 100)"/>`).join('');
+  const nums = numbers ? Array.from({ length: 12 }, (_, i) => {
+    const n = i + 1, a = n * 30 * Math.PI / 180;
+    return `<text x="${100 + 68 * Math.sin(a)}" y="${100 - 68 * Math.cos(a) + 8}" font-size="22" font-weight="800" text-anchor="middle" fill="#2f4858">${n}</text>`;
+  }).join('') : '';
+  const hand = (cls: string, len: number, w: number, color: string, deg: number) =>
+    `<line class="${cls}" x1="100" y1="100" x2="100" y2="${100 - len}" stroke="${color}" stroke-width="${w}" stroke-linecap="round" style="transform-origin:100px 100px;transform:rotate(${deg}deg);transition:transform .5s"/>`;
+  return `<svg viewBox="0 0 200 200" class="clock" aria-hidden="true"><circle cx="100" cy="100" r="94" fill="#fff" stroke="#ff8a4c" stroke-width="8"/>${ticks}${nums}${hand('mh', numbers ? 76 : 58, 5, '#e8662c', md)}${hand('hh', numbers ? 50 : 38, 8, '#2f4858', hd)}<circle cx="100" cy="100" r="7" fill="#2f4858"/></svg>`;
+}
+const fmt = (h: number, m: number) => `${h}:${String(m).padStart(2, '0')}`;
+// Cómo se dice la hora; con menos=true, las y cuarenta y cinco se dicen "menos cuarto"
+function phrase(h: number, m: number, menos = true) {
+  const H = menos && m === 45 ? (h % 12) + 1 : h;
+  const name = H === 1 ? 'la una' : `las ${H}`;
+  const rest = m === 0 ? ' en punto' : m === 15 ? ' y cuarto' : m === 30 ? ' y media' : m === 45 && menos ? ' menos cuarto' : ` y ${m}`;
+  return { text: name + rest, verb: H === 1 ? 'Es' : 'Son' };
+}
+const MINS = [[0], [0, 30], [0, 15, 30, 45], [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55]];
+const wrapH = (h: number) => ((h - 1 + 12) % 12) + 1;
+
+const clock = (lvl: number): Round => {
+  const h = rnd(1, 12), m = pick(MINS[lvl]), ans = fmt(h, m);
+  const cand = new Map<string, [number, number]>();
+  for (const mm of shuffle([...MINS[Math.max(lvl, 1)]])) cand.set(fmt(h, mm), [h, mm]);
+  cand.set(fmt(wrapH(h + 1), m), [0, 0]); cand.set(fmt(wrapH(h - 1), m), [0, 0]);
+  cand.delete(ans);
+  const wrong = sample([...cand.keys()], 2);
+  const p = phrase(h, m);
+  return {
+    key: ans, say: '¿Qué hora es?', thanks: `${p.verb} ${p.text}.`,
+    board: clockSvg(h, m), opts: shuffle([ans, ...wrong]).map(t => ({ html: t, ok: t === ans, say: `Esas son las ${t}` })),
+    help: box => { box.innerHTML = '<p class="arrow">corta = hora · larga = minutos</p>'; say('La manecilla corta dice la hora y la larga dice los minutos.'); },
+  };
+};
+
+function clockset() {
+  const g = { id: 'clockset' };
+  const lvl = lvlOf(g.id, 4);
+  let n = 0, first = 0;
+  const round = (prev = '') => {
+    let h = rnd(1, 12), m = pick(MINS[lvl]);
+    for (let i = 0; i < 12 && fmt(h, m) === prev; i++) { h = rnd(1, 12); m = pick(MINS[lvl]); }
+    const p = phrase(h, m, false);
+    let stage = 0, mistakes = 0;
+    const nums = Array.from({ length: 12 }, (_, i) => {
+      const k = i + 1, a = k * 30 * Math.PI / 180;
+      return `<button class="cnum" data-n="${k}" style="left:${50 + 40 * Math.sin(a)}%;top:${50 - 40 * Math.cos(a)}%">${k}</button>`;
+    }).join('');
+    screen('clockset', `
+      <header><button class="round back" aria-label="Juegos">🎮</button>
+        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+        <button class="round speak" aria-label="Repetir">🔊</button></header>
+      <div class="board"><div class="digital">${fmt(h, m)}</div></div>
+      <div class="cbox">${clockSvg(12, 0, false)}${nums}</div>`);
+    const instruction = `Pon ${p.text}.${m ? ' Primero la hora y luego los minutos.' : ''}`;
+    say(instruction);
+    tap('.back', menu); tap('.speak', () => say(instruction));
+    const hh = () => app.querySelector<SVGElement>('.hh')!.style, mh = () => app.querySelector<SVGElement>('.mh')!.style;
+    tap('.cnum', b => {
+      const k = Number(b.dataset.n);
+      const want = stage === 0 ? h : m / 5;
+      if (k !== want) {
+        mistakes++; b.classList.add('off'); tune([260, 220]);
+        say(stage === 0 ? `Ese es el ${k}. La manecilla corta marca la hora.` : `Ese es el ${k}. La larga marca los minutos.`);
+        return;
+      }
+      tune([523, 659]);
+      if (stage === 0) { hh().transform = `rotate(${h * 30}deg)`; stage = m === 0 ? 2 : 1; if (stage === 1) { say('¡Bien! Ahora los minutos.'); app.querySelectorAll('.cnum').forEach(x => x.classList.remove('off')); return; } }
+      else { mh().transform = `rotate(${m * 6}deg)`; hh().transform = `rotate(${(h + m / 60) * 30}deg)`; stage = 2; }
+      app.querySelectorAll('.cnum').forEach(x => ((x as HTMLButtonElement).disabled = true));
+      tune([523, 659, 784, 1047]);
+      el('.dots').children[n].classList.add('done');
+      celebrate(pick(PRAISE), `${p.verb} ${p.text}.`);
+      if (mistakes === 0) first++;
+      later(() => {
+        if (++n < ROUND) return round(fmt(h, m));
+        if (first >= 4) bump(g.id, 4);
+        reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+      }, 2600);
+    });
+  };
+  round();
+}
+
+/* ---------- Monedas ---------- */
+const coin = (v: number) => `<span class="coin c${v}">${v}</span>`;
+const money = (lvl: number): Round => {
+  if (lvl === 3 && Math.random() < .6) {
+    const pay = pick([10, 20]), price = rnd(1, pay - 1), ans = pay - price, item = pick(['🍦', '🍎', '🍪', '🎈', '🧃']);
+    return { key: `m${price}${pay}`, say: `Esto cuesta ${price}. Pagas con ${pay}. ¿Cuánto te devuelven?`, thanks: `Te devuelven ${ans}.`,
+      board: `<div class="row-help"><span class="item">${item}</span>${chip(price)}<em>→</em>${coin(pay)}</div>`,
+      opts: numOpts(ans, [-1, 1, 2, -2, 5, -5]), help: box => { box.innerHTML = `<p class="arrow">${chip(price)} ➡️ ${chip(pay)} ¿cuánto falta?</p>`; } };
+  }
+  const den = [[1], [1, 2, 5], [1, 2, 5, 10], [1, 2, 5, 10]][lvl], cap = [8, 20, 50, 50][lvl];
+  let coins: number[];
+  do { coins = Array.from({ length: lvl === 0 ? rnd(2, 8) : rnd(3, 6) }, () => pick(den)); } while (coins.reduce((a, b) => a + b, 0) > cap);
+  coins.sort((a, b) => b - a);
+  const ans = coins.reduce((a, b) => a + b, 0);
+  return { key: `${coins}`, say: '¿Cuánto dinero hay?', thanks: `Hay ${ans}.`,
+    board: `<div class="row-help coins">${coins.map(coin).join('')}</div>`, opts: numOpts(ans, [-1, 1, 2, -2, 5, -5, 10, -10]),
+    help: box => {
+      box.innerHTML = `<div class="row-help coins">${coins.map(coin).join('')}</div>`;
+      let total = 0;
+      box.querySelectorAll<HTMLElement>('.coin').forEach((c, i) => (c.onclick = () => {
+        if (c.classList.contains('counted')) return;
+        c.classList.add('counted'); total += coins[i]; tune([400 + total * 8]); say(String(total));
+      }));
+    } };
+};
+
+/* ---------- Letras, colores y emociones ---------- */
+const WORDS = [
+  { e: '🦕', w: 'dinosaurio', l: 'D' }, { e: '🥚', w: 'huevo', l: 'H' }, { e: '🌋', w: 'volcán', l: 'V' },
+  { e: '🐟', w: 'pez', l: 'P' }, { e: '🦣', w: 'mamut', l: 'M' }, { e: '🌙', w: 'luna', l: 'L' },
+  { e: '☀️', w: 'sol', l: 'S' }, { e: '🌳', w: 'árbol', l: 'A' }, { e: '🪺', w: 'nido', l: 'N' },
+  { e: '🪨', w: 'roca', l: 'R' }, { e: '🔥', w: 'fuego', l: 'F' },
+];
+const LN: Record<string, string> = { D: 'de', H: 'hache', V: 'uve', P: 'pe', M: 'eme', L: 'ele', S: 'ese', A: 'a', N: 'ene', R: 'erre', F: 'efe' };
+const letters = (lvl: number): Round => {
+  const pool = lvl === 0 ? WORDS.slice(0, 6) : WORDS, a = pick(pool);
+  const mode = lvl <= 1 ? 'letter' : lvl === 2 ? 'word' : pick(['letter', 'word']);
+  if (mode === 'letter') {
+    const ids = shuffle([a, ...sample(pool.filter(x => x !== a), 2)]);
+    return { key: `L${a.l}${ids.map(x => x.l)}`, say: `¿Cuál empieza con la letra ${LN[a.l]}?`, thanks: `${a.w} empieza con ${LN[a.l]}.`,
+      board: `<div class="letter">${a.l}${a.l.toLowerCase()}</div>`,
+      opts: ids.map(x => ({ html: `<span class="em">${x.e}</span>`, ok: x === a, say: `Eso es ${x.w}` })) };
+  }
+  const ls = shuffle([a.l, ...sample(pool.filter(x => x.l !== a.l).map(x => x.l), 2)]);
+  return { key: `W${a.w}${ls}`, say: `¿Con qué letra empieza ${a.w}?`, thanks: `${a.w} empieza con ${LN[a.l]}.`,
+    board: `<div class="pic em">${a.e}</div><div class="name">${a.w}</div>`,
+    opts: ls.map(l => ({ html: l, ok: l === a.l, say: `Esa es la ${LN[l]}` })) };
+};
+
+const COLORS = [
+  ['rojo', '#e53935'], ['azul', '#1e88e5'], ['amarillo', '#fdd835'], ['verde', '#43a047'], ['naranja', '#fb8c00'],
+  ['morado', '#8e24aa'], ['rosa', '#f48fb1'], ['marrón', '#795548'], ['gris', '#9e9e9e'], ['negro', '#212121'],
+];
+const FACES = [['😀', 'contento'], ['😢', 'triste'], ['😠', 'enfadado'], ['😨', 'asustado'], ['😮', 'sorprendido'], ['😴', 'con sueño']];
+const colors = (lvl: number): Round => {
+  const mode = lvl <= 1 ? 'color' : lvl === 2 ? 'dino' : 'face';
+  if (mode === 'color') {
+    const pool = COLORS.slice(0, lvl === 0 ? 6 : 10), ids = sample(pool, 3), a = pick(ids);
+    return { key: `C${ids.map(x => x[0])}${a[0]}`, say: `Toca el color ${a[0]}`, thanks: `Es el ${a[0]}.`, board: '<div class="prompt">🎨</div>',
+      opts: ids.map(c => ({ html: `<span class="dot" style="background:${c[1]}"></span>`, ok: c === a, say: `Ese es el ${c[0]}` })) };
+  }
+  if (mode === 'dino') {
+    const named = ALL.filter(i => SPECIES[i].color);
+    const a = pick(named), col = SPECIES[a].color;
+    const others = sample(named.filter(i => SPECIES[i].color !== col), 2);
+    const ids = shuffle([a, ...others]);
+    return { key: `D${ids}`, say: `¿Cuál es el dino ${col}?`, thanks: `Es ${col}.`, board: '<div class="prompt">🎨🦕</div>',
+      opts: ids.map(i => ({ html: dino(i), ok: i === a, say: `Ese es ${SPECIES[i].color}` })) };
+  }
+  const ids = sample(FACES, 3), a = pick(ids);
+  return { key: `F${ids.map(x => x[1])}${a[1]}`, say: `¿Quién está ${a[1]}?`, thanks: `Está ${a[1]}.`, board: '<div class="prompt">🙂</div>',
+    opts: ids.map(f => ({ html: `<span class="em">${f[0]}</span>`, ok: f === a, say: `Ese está ${f[1]}` })) };
+};
+
+/* ---------- Formas y sonidos ---------- */
+const SHAPES: [string, string][] = [
+  ['círculo', '<circle cx="100" cy="100" r="74"/>'],
+  ['cuadrado', '<rect x="30" y="30" width="140" height="140" rx="10"/>'],
+  ['triángulo', '<polygon points="100,20 178,170 22,170"/>'],
+  ['rombo', '<polygon points="100,16 184,100 100,184 16,100"/>'],
+  ['estrella', '<polygon points="100,18 122,76 184,76 134,112 152,172 100,138 48,172 66,112 16,76 78,76"/>'],
+  ['corazón', '<path d="M100 174C42 132 18 98 18 70 18 42 40 22 66 22 82 22 94 32 100 44 106 32 118 22 134 22 160 22 182 42 182 70 182 98 158 132 100 174z"/>'],
+];
+// Todas las formas van del mismo color: así se elige por la forma, no por el color
+const shapeSvg = (i: number) =>
+  `<svg viewBox="0 0 200 200" aria-hidden="true"><g fill="#ffb13c">${SHAPES[i][1]}</g></svg>`;
+const shapes = (lvl: number): Round => {
+  const max = [3, 5, SHAPES.length][lvl];
+  const ids = sample(Array.from({ length: max }, (_, i) => i), 3);
+  const a = pick(ids);
+  return {
+    key: `F${ids}${a}`, say: `Toca el ${SHAPES[a][0]}`, thanks: `¡Es el ${SHAPES[a][0]}!`,
+    board: `<div class="prompt">🔺</div><div class="pic shap">${shapeSvg(a)}</div>`,
+    opts: ids.map(i => ({ html: shapeSvg(i), ok: i === a, say: `Ese es el ${SHAPES[i][0]}` })),
+  };
+};
+
+// Palabras con el mismo sonido inicial, agrupadas por letra
+const SOUNDS: Record<string, [string, string][]> = {
+  m: [['🐒', 'mono'], ['🍎', 'manzana'], ['🦋', 'mariposa']],
+  l: [['🌙', 'luna'], ['🦁', 'león'], ['🍋', 'limón']],
+  s: [['☀️', 'sol'], ['🐍', 'serpiente'], ['🪑', 'silla']],
+  p: [['🐟', 'pez'], ['🍞', 'pan'], ['⚽', 'pelota']],
+  t: [['🐢', 'tortuga'], ['🚂', 'tren'], ['☕', 'taza']],
+  g: [['🐱', 'gato'], ['🎈', 'globo'], ['🌻', 'girasol']],
+  c: [['🏠', 'casa'], ['🐎', 'caballo'], ['🥥', 'coco']],
+};
+const sounds = (lvl: number): Round => {
+  const keys = Object.keys(SOUNDS);
+  const k = pick(keys);
+  const [model, same] = sample(SOUNDS[k], 2);
+  const others = sample(keys.filter(x => x !== k).flatMap(x => SOUNDS[x]), lvl === 0 ? 1 : 2);
+  const ids = shuffle([same, ...others]);
+  return {
+    key: `S${model[1]}${ids.map(x => x[1])}`, say: `¿Cuál empieza como ${model[1]}?`,
+    thanks: `${same[1]} empieza igual.`,
+    board: `<div class="pic em">${model[0]}</div><div class="name">${model[1]}</div>`,
+    opts: ids.map(x => ({ html: `<span class="em">${x[0]}</span>`, ok: x === same, say: `Eso es ${x[1]}` })),
+  };
+};
+
+/* ---------- Parejas ---------- */
+function memory() {
+  const lvl = lvlOf('memory', 4), npairs = [4, 6, 6, 8][lvl], shadow = lvl >= 2;
+  const cards = shuffle(sample(ALL, npairs).flatMap(id => [{ id, sh: false }, { id, sh: shadow }]));
+  screen('memory', `
+    <header><button class="round back" aria-label="Juegos">🎮</button></header>
+    <div class="cards">${cards.map((c, i) => `<button class="card" data-i="${i}" aria-label="carta"><span class="cb">❓</span><span class="cf">${dino(c.id, c.sh ? 'shadow' : false)}</span></button>`).join('')}</div>`);
+  say('Busca las parejas.');
+  tap('.back', menu);
+  const btn = [...app.querySelectorAll<HTMLElement>('.card')];
+  let open = -1, lock = false, moves = 0, found = 0;
+  btn.forEach((b, i) => (b.onclick = () => {
+    if (lock || b.classList.contains('up') || b.classList.contains('done')) return;
+    b.classList.add('up'); tune([480 + i * 15]);
+    if (open < 0) { open = i; return; }
+    const a = open; open = -1; moves++;
+    if (cards[a].id !== cards[i].id) {
+      lock = true; tune([260]);
+      later(() => { btn[a].classList.remove('up'); b.classList.remove('up'); lock = false; }, 900);
+      return;
+    }
+    [a, i].forEach(k => { btn[k].classList.add('done'); btn[k].querySelector('.cf')!.innerHTML = dino(cards[k].id); });
+    tune([523, 659, 784]); say(SPECIES[cards[i].id].name);
+    if (++found === npairs) later(() => {
+      const s = moves <= npairs + 2 ? 3 : moves <= npairs * 2 ? 2 : 1;
+      if (s >= 2) bump('memory', 4);
+      reward(s, memory, menu);
+    }, 2200);
+  }));
+}
+
+/* ---------- Fósiles ---------- */
+function fossils() {
+  let n = 0;
+  const dig = () => {
+    const a = pick(ALL), sp = SPECIES[a];
+    screen('digging', `
+      <header><button class="round back" aria-label="Juegos">🎮</button>
+        <div class="dots">${[0, 1, 2].map(i => `<i class="${i < n ? 'done' : ''}">🦴</i>`).join('')}</div><span></span></header>
+      <div class="dig"><div class="under">${dino(a, 'fossil')}</div><canvas></canvas></div>`);
+    say('¡Rasca la tierra con el dedo! ¿Qué habrá escondido?');
+    tap('.back', menu);
+    let done = false, tick = 0, nextTimer = 0;
+    const goNext = () => {
+      clearTimeout(nextTimer);
+      if (n < 3) dig(); else reward(3, () => { n = 0; dig(); }, menu);
+    };
+    const reveal = () => {
+      if (done) return;
+      done = true;
+      d.wipe();
+      el('.under').innerHTML = dino(a);
+      roar(a); tune([523, 659, 784, 1047]);
+      say(`¡Un ${sp.name}! ${sp.fact}`);
+      n++;
+      el('.dig').insertAdjacentHTML('beforeend', '<button class="big next-dig" aria-label="Seguir">▶</button>');
+      tap('.next-dig', goNext);
+      nextTimer = later(goNext, 6000);
+    };
+    const d = dirt(el<HTMLCanvasElement>('canvas'), 56, () => {
+      if (!done && ++tick % 6 === 0 && d.cleared() > 0.5) reveal();
+    });
+  };
+  dig();
+}
+
+/* ---------- Mi dino: comer, bañarse y vestirse ---------- */
+function care() {
+  const i = state.p.hero, sp = SPECIES[i];
+  const food = sp.habitat === 'sea' ? '🐟' : sp.meat ? '🍖' : '🌿';
+  screen('care', `
+    <header><button class="round back" aria-label="Juegos">🎮</button><b class="hearts">🤍🤍🤍🤍🤍</b><span></span></header>
+    <div class="arena stage ${world()}">${bubbles}<div class="pet"></div></div>
+    <div class="tools"><button class="big t-feed">${food}</button><button class="big t-bath">🛁</button><button class="big t-dress">👑</button></div>
+    <div class="tray"></div>`);
+  tap('.back', menu);
+  const pet = el('.pet'), tray = el('.tray');
+  const draw = () => { pet.innerHTML = wear(i, state.p.acc[i]); };
+  draw();
+  let hearts = 0, dirtCount = 0, bathTimer = 0, full = false;
+  const clearBath = () => {
+    if (!bathTimer) return;
+    clearTimeout(bathTimer);
+    state.timers = state.timers.filter(t => t !== bathTimer);
+    bathTimer = 0;
+  };
+  const jump = () => { pet.classList.remove('jumpy'); void pet.offsetWidth; pet.classList.add('jumpy'); };
+  const setHearts = () => { el('.hearts').textContent = '❤️'.repeat(hearts) + '🤍'.repeat(5 - hearts); };
+  const modes: Record<string, () => void> = {
+    feed() {
+      tray.innerHTML = Array(5).fill(`<button class="food2">${food}</button>`).join('');
+      say('¡Dale de comer!');
+      tap('.food2', b => {
+        if (full || b.classList.contains('eaten')) return;
+        b.classList.add('eaten'); chomp(); jump();
+        say(pick(['¡Ñam ñam!', '¡Qué rico!', '¡Mmm, qué bueno!']));
+        later(() => { b.classList.remove('eaten'); }, 500);
+        if (++hearts >= 5) {
+          hearts = 5; full = true; setHearts(); roar(i); say('¡Barriga llena! ¡Gracias!');
+          later(() => { hearts = 0; full = false; setHearts(); }, 2500);
+        } else setHearts();
+      });
+    },
+    bath() {
+      tray.innerHTML = '<p class="arrow">🧽 ¡Frota el barro con el dedo!</p>';
+      say('¡A bañarse! Frota el barro con el dedo.');
+      const mud = () => {
+        pet.querySelectorAll('.spot, .pop').forEach(s => s.remove());
+        dirtCount = 6;
+        for (let k = 0; k < 6; k++) pet.insertAdjacentHTML('beforeend', `<i class="spot" style="left:${rnd(18, 80)}%;top:${rnd(18, 80)}%"></i>`);
+      };
+      mud();
+      const clean = (e: PointerEvent) => {
+        const t = document.elementFromPoint(e.clientX, e.clientY);
+        if (!(t instanceof HTMLElement) || !t.classList.contains('spot')) return;
+        const pop = document.createElement('u');
+        pop.className = 'pop'; pop.textContent = '🫧';
+        pop.style.left = t.style.left; pop.style.top = t.style.top;
+        t.replaceWith(pop);
+        later(() => pop.remove(), 700);
+        tune([700 + dirtCount * 60]);
+        if (--dirtCount === 0) { tune([523, 659, 784, 1047]); say('¡Limpio y reluciente!'); jump(); bathTimer = later(mud, 3000); }
+      };
+      const stage = el('.stage'); stage.onpointermove = clean; stage.onpointerdown = clean;
+    },
+    dress() {
+      tray.innerHTML = ACCESSORIES.map(a => `<button class="acc2 ${(state.p.acc[i] ?? []).includes(a[0]) ? 'on' : ''}" data-e="${a[0]}">${a[0]}</button>`).join('');
+      say('¡Elige qué ponerle!');
+      tap('.acc2', b => {
+        const e = b.dataset.e!, list = state.p.acc[i] ?? [];
+        state.p.acc[i] = list.includes(e) ? list.filter(x => x !== e) : [...list, e];
+        b.classList.toggle('on'); save(state.p); draw(); tune([660, 880]); jump();
+      });
+    },
+  };
+  const go = (m: string) => { clearBath(); el('.stage').onpointermove = null; el('.stage').onpointerdown = null; pet.querySelectorAll('.spot, .pop').forEach(s => s.remove()); modes[m](); };
+  tap('.t-feed', () => go('feed')); tap('.t-bath', () => go('bath')); tap('.t-dress', () => go('dress'));
+  go('feed');
+}
+
+/* ---------- Juegos de rascar ---------- */
+interface Dirt { cleared: () => number; wipe: () => void }
+// Capa de tierra que se rasca con el dedo sobre lo que haya debajo
+function dirt(cv: HTMLCanvasElement, brush: number, onScratch?: () => void): Dirt {
+  const box = cv.parentElement!, w = (cv.width = box.clientWidth), h = (cv.height = box.clientHeight);
+  const c = cv.getContext('2d', { willReadFrequently: true })!;
+  c.fillStyle = '#a9774a'; c.fillRect(0, 0, w, h);
+  for (let k = 0, n = Math.round(w * h / 1200); k < n; k++) {
+    c.fillStyle = pick(['#8d6038', '#c08b58', '#7a5230']);
+    c.beginPath(); c.arc(rnd(0, w), rnd(0, h), rnd(3, 11), 0, 7); c.fill();
+  }
+  c.globalCompositeOperation = 'destination-out'; c.lineWidth = brush; c.lineCap = 'round';
+  let last: [number, number] | null = null;
+  const at = (e: PointerEvent): [number, number] => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const stroke = (a: [number, number], b: [number, number]) => { c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); };
+  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = at(e); stroke(last, last); onScratch?.(); };
+  cv.onpointerup = cv.onpointercancel = () => { last = null; };
+  cv.onpointermove = e => { if (!last) return; const p = at(e); stroke(last, p); last = p; onScratch?.(); };
+  return {
+    cleared() {
+      const d = c.getImageData(0, 0, w, h).data;
+      let clear = 0, total = 0;
+      for (let i = 3; i < d.length; i += 148) { total++; if (d[i] < 100) clear++; }
+      return clear / total;
+    },
+    wipe() { cv.classList.add('gone'); },
+  };
+}
+
+interface SRound {
+  key: string; say: string; html: string; thanks?: string;
+  setup: (choose: (ok: boolean, msg?: string) => void) => void;
+}
+function runScratch(id: string, levels: number, make: (lvl: number) => SRound, n = 0, first = 0, prev = '') {
+  const lvl = lvlOf(id, levels);
+  let r = make(lvl);
+  for (let i = 0; i < 15 && r.key === prev; i++) r = make(lvl);
+  let mistakes = 0, solved = false;
+  screen('scratch', `
+    <header><button class="round back" aria-label="Juegos">🎮</button>
+      <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+      <button class="round speak" aria-label="Repetir">🔊</button></header>
+    <div class="sc">${r.html}</div>`);
+  say(r.say);
+  tap('.back', menu); tap('.speak', () => say(r.say));
+  r.setup((ok, msg) => {
+    if (solved) return;
+    if (!ok) { mistakes++; tune([260, 220]); say(msg ?? '¡Casi! Prueba otra vez.'); return; }
+    solved = true;
+    tune([523, 659, 784, 1047]);
+    el('.dots').children[n].classList.add('done');
+    celebrate(pick(PRAISE), r.thanks);
+    const score = first + (mistakes === 0 ? 1 : 0);
+    later(() => {
+      if (n + 1 < ROUND) return runScratch(id, levels, make, n + 1, score, r.key);
+      if (score >= 4) bump(id, levels);
+      reward(stars(score), () => runScratch(id, levels, make), menu);
+    }, 2800);
+  });
+}
+
+// Botones de respuesta con números; marca los fallos y avisa al motor
+function numberButtons(opts: Opt[], choose: (ok: boolean, msg?: string) => void) {
+  tap('.ansb', b => {
+    const o = opts[Number(b.dataset.i)];
+    if (!o.ok) { b.classList.add('off'); (b as HTMLButtonElement).disabled = true; }
+    else b.classList.add('right');
+    choose(o.ok, `Ese es el ${o.html}. ¡Casi! Prueba otra vez.`);
+  });
+}
+const answersHtml = (opts: Opt[]) =>
+  `<div class="ans">${opts.map((o, i) => `<button class="big ansb" data-i="${i}">${o.html}</button>`).join('')}</div>`;
+
+// 1) Rasca y cuenta: cuántos huesos, huevos... hay enterrados
+const KINDS = [['🦴', 'huesos'], ['🥚', 'huevos'], ['🦷', 'dientes'], ['🐚', 'conchas']];
+const scount = (lvl: number): SRound => {
+  const [emoji, word] = pick(KINDS);
+  const n = [rnd(1, 5), rnd(3, 9), rnd(8, 16), rnd(5, 12)][lvl];
+  const other = lvl === 3 ? pick(KINDS.filter(k => k[0] !== emoji)) : null;
+  const m = other ? rnd(3, 8) : 0, cols = 5;
+  const slots = sample(Array.from({ length: cols * 4 }, (_, i) => i), n + m);
+  const items = slots.map((s, i) =>
+    `<button class="it ${i < n ? 't' : ''}" style="left:${(s % cols) * 20 + rnd(1, 4)}%;top:${Math.floor(s / cols) * 25 + rnd(2, 6)}%">${i < n ? emoji : other![0]}</button>`).join('');
+  const opts = numOpts(n, [-1, 1, 2, -2]);
+  return {
+    key: `${emoji}${n}${m}`, thanks: `Hay ${n} ${word}.`,
+    say: `¿Cuántos ${word} hay? Rasca la tierra para encontrarlos.`,
+    html: `<div class="dig"><div class="items">${items}</div><canvas></canvas><button class="hint" aria-label="Quitar la tierra">💡</button></div>${answersHtml(opts)}`,
+    setup: choose => {
+      let wiped = false, moves = 0, total = 0;
+      const d = dirt(el<HTMLCanvasElement>('canvas'), 52, () => {
+        if (!wiped && ++moves % 6 === 0 && d.cleared() > 0.55) { wiped = true; d.wipe(); }
+      });
+      // Permite contar tocando cada objeto en cuanto queda descubierto
+      app.querySelectorAll<HTMLElement>('.it.t').forEach(it => (it.onclick = () => {
+        if (it.classList.contains('counted')) return;
+        it.classList.add('counted'); total++; tune([400 + total * 25]); say(String(total));
+      }));
+      tap('.hint', () => { wiped = true; d.wipe(); });
+      numberButtons(opts, choose);
+    },
+  };
+};
+
+// 2) Rasca y calcula: los dos números están tapados con tierra
+const scratchCalc = (levels: number[]) => (lvl: number): SRound => {
+  const q = LEVELS[levels[lvl]].make();
+  const [a, op, b] = q.parts;
+  const opts = q.options.map(v => ({ html: String(v), ok: v === q.answer }));
+  const patch = (v: string) => `<div class="patch"><span>${v}</span><canvas></canvas></div>`;
+  return {
+    key: q.parts.join(''), thanks: `${a} ${op === '+' ? 'más' : op === '−' ? 'menos' : 'por'} ${b} son ${q.answer}.`,
+    say: 'Rasca la tierra para descubrir los números.',
+    html: `<div class="srow">${patch(a)}<em>${op}</em>${patch(b)}<em>=</em><div class="patch q"><span>?</span></div></div>
+      <button class="hint hint2" aria-label="Quitar la tierra">💡</button>${answersHtml(opts)}`,
+    setup: choose => {
+      let told = false;
+      const ds: Dirt[] = [];
+      const check = () => {
+        if (told || ds.length < 2 || ds.some(d => d.cleared() < 0.5)) return;
+        told = true; ds.forEach(d => d.wipe()); say(q.say);
+      };
+      app.querySelectorAll<HTMLCanvasElement>('.patch canvas').forEach(cv => {
+        let moves = 0;
+        ds.push(dirt(cv, 34, () => { if (++moves % 5 === 0) check(); }));
+      });
+      tap('.hint', () => { told = true; ds.forEach(d => d.wipe()); say(q.say); });
+      numberButtons(opts, choose);
+    },
+  };
+};
+const ssum = scratchCalc([0, 1, 5, 8]);
+const ssub = scratchCalc([4, 5, 6, 13]);
+
+// 3) Excava y encuentra: tres huecos con tierra y algo escondido en cada uno
+const sfind = (lvl: number): SRound => {
+  let items: string[], labels: string[], target: number, say: string, thanks: string, board = '';
+  if (lvl === 0) {
+    const ids = sample(ALL, 3);
+    items = ids.map(i => dino(i)); labels = ids.map(i => SPECIES[i].name); target = rnd(0, 2);
+    say = `¿Dónde está ${labels[target]}? Rasca para buscarlo.`; thanks = `¡Ahí está ${labels[target]}!`;
+  } else if (lvl === 1) {
+    const nums = sample(Array.from({ length: 99 }, (_, i) => i + 1), 3);
+    items = nums.map(v => `<b class="num">${v}</b>`); labels = nums.map(String); target = rnd(0, 2);
+    say = `¿Dónde está el ${nums[target]}? Rasca para buscarlo.`; thanks = `¡Ahí está el ${nums[target]}!`;
+  } else if (lvl === 2) {
+    const nums = sample(Array.from({ length: 899 }, (_, i) => i + 100), 3), big = Math.random() < .5;
+    const goal = big ? Math.max(...nums) : Math.min(...nums);
+    items = nums.map(v => `<b class="num">${v}</b>`); labels = nums.map(String); target = nums.indexOf(goal);
+    board = `<div class="prompt">${big ? '⬆️ el más grande' : '⬇️ el más pequeño'}</div>`;
+    say = `Rasca los tres y busca el número más ${big ? 'grande' : 'pequeño'}.`; thanks = `¡Es el ${goal}!`;
+  } else {
+    const q = LEVELS[pick([0, 5, 8])].make(), vals = shuffle(options(q.answer, [-1, 1, 2, -2]));
+    items = vals.map(v => `<b class="num">${v}</b>`); labels = vals.map(String); target = vals.indexOf(q.answer);
+    board = `<div class="sum">${q.parts.map(p => (/\d/.test(p) ? `<i>${p}</i>` : `<em>${p}</em>`)).join('')}<em>=</em><i>?</i></div>`;
+    say = 'Rasca y busca el resultado de la cuenta.'; thanks = `¡Es ${q.answer}!`;
+  }
+  return {
+    key: labels.join() + target, say, thanks,
+    html: `${board}<div class="cards3">${items.map((it, i) =>
+      `<div class="col"><div class="scard"><div class="under">${it}</div><canvas></canvas></div><button class="big pick" data-i="${i}" aria-label="Elegir">👆</button></div>`).join('')}</div>`,
+    setup: choose => {
+      const cvs = [...app.querySelectorAll<HTMLCanvasElement>('.scard canvas')];
+      const ds = cvs.map(cv => dirt(cv, 40));
+      tap('.pick', b => {
+        const i = Number(b.dataset.i);
+        ds[i].wipe();
+        if (i === target) { ds.forEach(d => d.wipe()); b.classList.add('right'); choose(true); }
+        else { b.classList.add('off'); (b as HTMLButtonElement).disabled = true; choose(false, `Ese es ${/^\d/.test(labels[i]) ? 'el ' : ''}${labels[i]}. ¡Casi! Sigue buscando.`); }
+      });
+    },
+  };
+};
+
+/* ---------- Menú ---------- */
+export const GAMES: Game[] = [
+  { id: 'whois', name: '¿Quién es?', icon: '🔦', color: '#ffd45c', levels: 3, round: whois },
+  { id: 'where', name: 'Casa y comida', icon: '🏡', color: '#8fd66b', levels: 3, round: where },
+  { id: 'memory', name: 'Parejas', icon: '🃏', color: '#c7a6ff', start: memory },
+  { id: 'sizes', name: 'Tamaños', icon: '📏', color: '#7fdcc4', levels: 3, round: sizes },
+  { id: 'compare', name: 'Mayor o menor', icon: '🐘', color: '#ffb3c7', levels: 4, round: compare },
+  { id: 'around', name: 'Antes y después', icon: '↔️', color: '#8cc4ff', levels: 4, round: around },
+  { id: 'parity', name: 'Pares e impares', icon: '👬', color: '#e8c07d', levels: 4, round: parity },
+  { id: 'double', name: 'Dobles y mitades', icon: '✌️', color: '#ffc93c', levels: 4, round: double },
+  { id: 'pattern', name: 'Patrones', icon: '🔷', color: '#b5e655', levels: 4, round: pattern },
+  { id: 'clock', name: 'Reloj', icon: '⏰', color: '#6fd3e8', levels: 4, round: clock },
+  { id: 'clockset', name: 'Pon la hora', icon: '🕰️', color: '#ffcf70', start: clockset },
+  { id: 'money', name: 'Monedas', icon: '🪙', color: '#ff8f8f', levels: 4, round: money },
+  { id: 'letters', name: 'Letras', icon: '🔤', color: '#79b8ff', levels: 4, round: letters },
+  { id: 'colors', name: 'Colores y emociones', icon: '🎨', color: '#d9a6f0', levels: 4, round: colors },
+  { id: 'shapes', name: 'Formas', icon: '🔺', color: '#6fd3e8', levels: 3, round: shapes },
+  { id: 'sounds', name: 'Empieza igual', icon: '👂', color: '#ffcf70', levels: 3, round: sounds },
+  { id: 'dig', name: 'Fósiles', icon: '🦴', color: '#e0b27a', start: fossils },
+  { id: 'sfind', name: 'Excava y encuentra', icon: '⛏️', color: '#f0b46a', start: () => runScratch('sfind', 4, sfind) },
+  { id: 'scount', name: 'Rasca y cuenta', icon: '🔍', color: '#a8dc7a', start: () => runScratch('scount', 4, scount) },
+  { id: 'ssum', name: 'Rasca y suma', icon: '➕', color: '#ffb199', start: () => runScratch('ssum', 4, ssum) },
+  { id: 'ssub', name: 'Rasca y resta', icon: '➖', color: '#ffc9b1', start: () => runScratch('ssub', 4, ssub) },
+  { id: 'care', name: 'Mi dino', icon: '🛁', color: '#7ee0a0', start: care },
+];
+
+export function menu() {
+  screen('map menu', `
+    <header><button class="round back" aria-label="Inicio">🏠</button></header>
+    <ol>${GAMES.map((g, i) => `<li><button class="level tile" data-i="${i}" style="--c:${g.color}" aria-label="${g.name}"><b>${g.icon}</b><small>${g.name}</small></button></li>`).join('')}</ol>`);
+  tap('.back', nav.home);
+  tap('.tile', b => {
+    const g = GAMES[Number(b.dataset.i)];
+    tune([523, 659]);
+    if (g.start) g.start(); else runQuiz(g);
+  });
+}

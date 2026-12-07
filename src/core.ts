@@ -1,0 +1,58 @@
+import { LEVELS } from './questions';
+import { SPECIES, wear } from './dino';
+import { voice, say, cheer } from './audio';
+import { load } from './store';
+
+export const ROUND = 5;
+export const app = document.querySelector<HTMLElement>('#app')!;
+export const state = { p: load(LEVELS.length), timers: [] as number[], stop: () => {} };
+// Pantallas que se llaman entre sí; main.ts las rellena
+export const nav = { home: () => {}, map: () => {}, menu: () => {} };
+
+export const syncVoice = () =>
+  Object.assign(voice, { name: state.p.voiceName, pitch: state.p.pitch, clips: state.p.clips });
+syncVoice();
+
+// El primero (Mosasaurus) viene de regalo; cada premio trae otro
+export const owned = () => Math.min(state.p.stickers + 1, SPECIES.length);
+export const later = (fn: () => void, ms: number) => { const t = window.setTimeout(fn, ms); state.timers.push(t); return t; };
+
+// Botón atrás del móvil: mientras no se esté en el inicio hay una entrada extra en el historial,
+// y al pulsarlo se hace lo mismo que el botón de volver de la pantalla.
+let guarded = false, silent = false;
+function guard(name: string) {
+  try {
+    if (name === 'home' && guarded) { silent = true; guarded = false; history.back(); }
+    else if (name !== 'home' && !guarded) { history.pushState({ dm: 1 }, ''); guarded = true; }
+  } catch { /* sin historial */ }
+}
+window.addEventListener('popstate', () => {
+  if (silent) { silent = false; return; }
+  if (!guarded) return;
+  guarded = false;
+  const b = app.querySelector<HTMLElement>('.back') ?? app.querySelector<HTMLElement>('.next');
+  if (b) b.click(); else nav.home();
+});
+
+export function screen(name: string, html: string) {
+  guard(name);
+  state.timers.forEach(clearTimeout); state.timers = [];
+  state.stop(); state.stop = () => {};
+  app.className = name;
+  app.innerHTML = html;
+  app.scrollTop = 0;
+}
+export const el = <T extends HTMLElement = HTMLElement>(s: string) => app.querySelector<T>(s)!;
+export const tap = (s: string, fn: (b: HTMLElement) => void) =>
+  app.querySelectorAll<HTMLElement>(s).forEach(b => (b.onclick = () => fn(b)));
+
+export const world = () => SPECIES[state.p.hero].habitat;
+export const bubbles = '<span class="deco">' + '<u></u>'.repeat(6) + '</span>';
+export const heroSvg = (i = state.p.hero) => wear(i, state.p.acc[i]);
+export const heroHtml = () => `<div class="hero-move"><div>${heroSvg()}</div></div>`;
+
+export function celebrate(praise: string, thanks = '') {
+  if (!voice.clips.some(Boolean)) return say(`${praise} ${thanks}`.trim());
+  cheer(praise);
+  if (thanks) later(() => say(thanks), 1800);
+}

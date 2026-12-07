@@ -1,0 +1,281 @@
+import './style.css';
+import { LEVELS, rnd, type Question } from './questions';
+import { SPECIES, dino } from './dino';
+import { say, tune, chomp, roar, spanishVoices } from './audio';
+import { reset, save } from './store';
+import { showHelp } from './help';
+import { arena, type Item } from './arena';
+import { menu, GAMES } from './games';
+import { reward } from './rewards';
+import { ROUND, app, state, nav, screen, el, tap, owned, later, world, bubbles, heroSvg, heroHtml, syncVoice, celebrate } from './core';
+
+// Niveles máximos de los juegos que no los declaran en GAMES
+const GL_MAX: Record<string, number> = { memory: 4, clockset: 4, sfind: 4, scount: 4, ssum: 4, ssub: 4 };
+
+function home() {
+  screen('home', `
+    <h1>Dino<span>Mates</span></h1>
+    <div class="hero">${heroSvg()}</div>
+    <div class="row"><button class="big play" aria-label="Cuentas">▶</button>
+      <button class="big games" aria-label="Juegos">🎮</button></div>
+    <button class="parents" aria-label="Zona de padres: mantener pulsado">⚙️</button>`);
+  tap('.hero', () => { roar(state.p.hero); say(`¡Soy ${SPECIES[state.p.hero].name}!`); });
+  tap('.play', () => { tune([523, 659, 784]); say('¡Hola! ¡Vamos a hacer cuentas!'); map(); });
+  tap('.games', () => { tune([659, 784, 1047]); say('¡A jugar!'); menu(); });
+  const gear = el('.parents');
+  let hold = 0;
+  gear.onpointerdown = () => (hold = window.setTimeout(parents, 2000));
+  gear.onpointerup = gear.onpointerleave = gear.onpointercancel = () => clearTimeout(hold);
+  gear.oncontextmenu = e => e.preventDefault();
+}
+
+function map() {
+  const p = state.p;
+  screen('map', `
+    <header><button class="round back" aria-label="Inicio">🏠</button>
+    <button class="round album" aria-label="Mis dinosaurios"><span class="mini">${dino(p.hero)}</span> ${owned()}</button></header>
+    <ol>${LEVELS.map((l, i) => {
+      const open = i < p.unlocked, s = p.stars[i] ?? 0;
+      return `<li><button class="level ${open ? '' : 'locked'}" data-i="${i}" style="--c:${l.color}" aria-label="${l.name}">
+        <b>${open ? l.icon : '🔒'}</b><span>${i + 1}</span><small>${'⭐'.repeat(s)}</small></button></li>`;
+    }).join('')}</ol>`);
+  tap('.back', home);
+  tap('.album', album);
+  tap('.level', b => {
+    const i = Number(b.dataset.i);
+    if (i >= p.unlocked) return say('Primero termina el nivel anterior.');
+    play(i);
+  });
+  // El mapa se abre por donde va
+  el(`.level[data-i="${p.unlocked - 1}"]`).scrollIntoView({ block: 'center' });
+}
+
+function play(level: number, n = 0, firstTry = 0, previous = '') {
+  let q: Question = LEVELS[level].make();
+  for (let i = 0; i < 20 && q.parts.join() === previous; i++) q = LEVELS[level].make();
+  let mistakes = 0, solved = false;
+  const long = q.parts.join('').length;
+  const task = q.kind === 'seq'
+    ? `<div class="seq">${q.parts.map(p => `<i class="${p === '?' ? 'gap' : ''}">${p}</i>`).join('')}</div>`
+    : `<div class="sum ${long > 8 ? 'long' : ''}">${q.parts.map(p =>
+        /\d|\?/.test(p) ? `<i class="${p === '?' ? 'gap' : ''}">${p}</i>` : `<em>${p}</em>`).join('')}</div>`;
+  screen('game', `
+    <header><button class="round back" aria-label="Mapa">🗺️</button>
+      <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+      <button class="round speak" aria-label="Repetir">🔊</button></header>
+    <div class="board">${task}<div class="help"></div></div>
+    <div class="arena ${world()}">${bubbles}
+      ${q.options.map((o, i) => `<button class="bubble b${i}" data-v="${o}">${o}</button>`).join('')}
+      ${heroHtml()}
+      <button class="hint" aria-label="Ayuda">💡</button></div>`);
+  const help = () => showHelp(q, el('.help'));
+  if (q.kind === 'mul' && q.answer <= 30) help(); // los nidos forman parte del enunciado
+  say(q.say);
+  tap('.back', map);
+  tap('.speak', () => say(q.say));
+  tap('.hint', help);
+  el('.hint').onpointerdown = e => e.stopPropagation();
+
+  const answer = (b: HTMLElement) => {
+    if (solved) return;
+    const value = Number(b.dataset.v);
+    if (value !== q.answer) {
+      mistakes++;
+      state.p.fail[level] = (state.p.fail[level] ?? 0) + 1; save(state.p);
+      b.classList.add('off');
+      tune([260, 220]);
+      say(`Ese es el ${value}. ¡Casi! Vamos a mirarlo juntos.`);
+      help();
+      return;
+    }
+    solved = true;
+    chomp();
+    b.classList.add('eaten');
+    el('.hero-move').classList.add('happy');
+    const gap = app.querySelector('.gap');
+    if (gap) { gap.textContent = String(q.answer); gap.className = 'res'; }
+    else el('.sum').insertAdjacentHTML('beforeend', `<em>=</em><i class="res">${q.answer}</i>`);
+    el('.dots').children[n].classList.add('done');
+    state.p.ok[level] = (state.p.ok[level] ?? 0) + 1; save(state.p);
+    tune([523, 659, 784, 1047]);
+    celebrate(['¡Yupi!', '¡Ñam ñam, qué rico!', '¡Eres un crack!', '¡Bieeen!', '¡Toma ya!'][rnd(0, 4)], `¡${q.answer}!`);
+    const score = firstTry + (mistakes === 0 ? 1 : 0);
+    later(() => (n + 1 < ROUND ? play(level, n + 1, score, q.parts.join()) : win(level, score)), 2300);
+  };
+  const items: Item[] = [...app.querySelectorAll<HTMLElement>('.bubble')]
+    .map(b => ({ el: b, x: 0, y: 0, eat: () => answer(b) }));
+  state.stop = arena(el('.arena'), el('.hero-move'), items);
+}
+
+function win(level: number, firstTry: number) {
+  const s = firstTry >= ROUND ? 3 : firstTry >= 3 ? 2 : 1;
+  const p = state.p;
+  p.stars[level] = Math.max(s, p.stars[level] ?? 0);
+  p.unlocked = Math.max(p.unlocked, Math.min(level + 2, LEVELS.length));
+  reward(s, () => play(level), map);
+}
+
+function album() {
+  screen('album', `
+    <header><button class="round back" aria-label="Volver">⬅️</button></header>
+    <ul>${SPECIES.map((s, i) => {
+      const has = i < owned();
+      return `<li><button data-i="${i}" class="${i === state.p.hero ? 'chosen' : ''}" aria-label="${has ? s.name : 'Por descubrir'}">
+        ${dino(i, !has)}<small>${has ? s.name : '?'}</small></button></li>`;
+    }).join('')}</ul>`);
+  tap('.back', map);
+  tap('li button', b => {
+    const i = Number(b.dataset.i);
+    if (i >= owned()) return say('Supera más rondas para descubrirlo.');
+    ficha(i);
+  });
+  say('¿Con quién quieres jugar?');
+}
+
+function ficha(i: number) {
+  const s = SPECIES[i];
+  const home = { sea: ['🌊', 'el mar'], land: ['🌳', 'la tierra'], sky: ['☁️', 'el cielo'] }[s.habitat];
+  screen('ficha', `
+    <header><button class="round back" aria-label="Volver">⬅️</button>
+      <button class="round choose">${i === state.p.hero ? '✔' : '⭐ Elegir'}</button></header>
+    <div class="pic fich">${dino(i)}</div>
+    <h2>${s.name}</h2>
+    <ul class="facts"><li>${home[0]}<small>${home[1]}</small></li><li>${s.omni ? '🍖🌿' : s.meat ? '🍖' : '🌿'}<small>${s.omni ? 'de todo' : s.meat ? 'carne' : 'plantas'}</small></li>
+      <li>📏<small>${s.size} m${s.wing ? ' con alas' : ''}</small></li></ul>
+    <p class="fact">${s.fact}</p>
+    <div class="row"><button class="big roar" aria-label="Sonido">🔊</button><button class="big read" aria-label="Leer">🗣️</button></div>`);
+  tap('.back', album);
+  tap('.roar', () => roar(i));
+  tap('.read', () => say(`${s.name}. ${s.fact}`));
+  tap('.choose', b => {
+    state.p.hero = i; save(state.p); b.textContent = '✔'; tune([523, 659, 784]); say(`¡Vamos a jugar con ${s.name}!`);
+  });
+  roar(i);
+  later(() => say(`${s.name}. ${s.fact}`), 1300);
+}
+
+function parents() {
+  const p = state.p;
+  const esc = (t: string) => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+  const voiceOpts = () => '<option value="">Automática</option>' + spanishVoices().map(v =>
+    `<option value="${esc(v.name)}" ${v.name === p.voiceName ? 'selected' : ''}>${esc(v.name)}</option>`).join('');
+  screen('panel', `
+    <h2>Zona de padres</h2>
+    <h3>Voz</h3>
+    <label>Voz del móvil
+      <select class="voice">${voiceOpts()}</select></label>
+    <label>Tono (más agudo, más infantil)
+      <input class="pitch" type="range" min="1" max="2" step="0.1" value="${p.pitch}"></label>
+    <button class="text try">Probar voz</button>
+    <h3>Felicitaciones grabadas en casa</h3>
+    <p>Graba hasta 3 frases cortas (3 segundos). Sonarán al acertar.</p>
+    ${[0, 1, 2].map(i => `<button class="text rec" data-i="${i}">🎤 Grabar frase ${i + 1}${p.clips[i] ? ' ✔' : ''}</button>`).join('')}
+    <button class="text clear">Quitar grabaciones</button>
+    <h3>Progreso</h3>
+    <p>Animales descubiertos: <b>${owned()} / ${SPECIES.length}</b></p>
+    <table><tr><th>Nivel</th><th>Aciertos</th><th>Fallos</th></tr>
+    ${LEVELS.map((l, i) => `<tr><td>${i + 1}. ${l.name}</td><td>${p.ok[i] ?? 0}</td><td>${p.fail[i] ?? 0}</td></tr>`).join('')}</table>
+    <h3>Niveles de los juegos</h3>
+    <p>Baja el nivel si algún juego se atasca; súbelo si se le queda corto.</p>
+    <table>${GAMES.map(g => {
+      const max = g.levels ?? GL_MAX[g.id] ?? 0;
+      if (!max) return '';
+      const v = Math.min(p.gl[g.id] ?? 0, max - 1) + 1;
+      return `<tr><td>${g.name}</td><td><div class="lvl" data-id="${g.id}" data-max="${max}">
+        <button class="minus" ${v <= 1 ? 'disabled' : ''} aria-label="Bajar nivel">−</button><b>${v}/${max}</b>
+        <button class="plus" ${v >= max ? 'disabled' : ''} aria-label="Subir nivel">+</button></div></td></tr>`;
+    }).join('')}</table>
+    <h3>Copia de seguridad</h3>
+    <p>Si cambias de móvil, copia este texto. Para recuperarlo, pégalo abajo y pulsa el botón.</p>
+    <textarea class="dump" spellcheck="false">${esc(JSON.stringify(p))}</textarea>
+    <button class="text import">Cargar el texto</button>
+    <button class="text unlock">Desbloquear todos los niveles</button>
+    <button class="text wipe">Borrar progreso</button>
+    <button class="text back">Volver</button>`);
+  const keep = () => { const ok = save(state.p); syncVoice(); return ok; };
+  // Cambia el nivel de un juego sin repintar el panel (así no se pierde el scroll)
+  const stepGl = (b: HTMLElement, d: number) => {
+    const box = b.parentElement!, id = box.dataset.id!, max = Number(box.dataset.max);
+    p.gl[id] = Math.max(0, Math.min((p.gl[id] ?? 0) + d, max - 1));
+    keep();
+    const v = p.gl[id] + 1;
+    box.querySelector('b')!.textContent = `${v}/${max}`;
+    (box.querySelector('.minus') as HTMLButtonElement).disabled = v <= 1;
+    (box.querySelector('.plus') as HTMLButtonElement).disabled = v >= max;
+  };
+  const sel = el<HTMLSelectElement>('.voice');
+  const onVoices = () => { if (sel.isConnected) sel.innerHTML = voiceOpts(); };
+  if ('speechSynthesis' in window) speechSynthesis.addEventListener('voiceschanged', onVoices);
+  let abortRec: (() => void) | null = null;
+  state.stop = () => {
+    if ('speechSynthesis' in window) speechSynthesis.removeEventListener('voiceschanged', onVoices);
+    abortRec?.();
+  };
+  sel.onchange = e => { p.voiceName = (e.target as HTMLSelectElement).value; keep(); };
+  el<HTMLInputElement>('.pitch').onchange = e => { p.pitch = Number((e.target as HTMLInputElement).value); keep(); };
+  tap('.try', () => say('¡Hola! Soy tu amigo Mosasaurus.'));
+  tap('.rec', b => { abortRec = record(Number(b.dataset.i), b, keep); });
+  tap('.clear', () => { p.clips = []; keep(); parents(); });
+  tap('.unlock', b => { p.unlocked = LEVELS.length; keep(); b.textContent = 'Niveles desbloqueados ✔'; });
+  tap('.wipe', () => { if (confirm('¿Borrar todo el progreso?')) { state.p = reset(); keep(); parents(); } });
+  tap('.lvl .minus', b => stepGl(b, -1));
+  tap('.lvl .plus', b => stepGl(b, 1));
+  tap('.import', () => {
+    try {
+      const data = JSON.parse(el<HTMLTextAreaElement>('.dump').value);
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('no es progreso');
+      state.p = { ...reset(), ...data };
+      if (!keep()) say('No se pudo guardar');
+      parents();
+    } catch { say('Ese texto no vale'); }
+  });
+  tap('.back', home);
+}
+
+function record(i: number, button: HTMLElement, keep: () => boolean) {
+  const buttons = app.querySelectorAll<HTMLButtonElement>('.rec');
+  buttons.forEach(b => (b.disabled = true));
+  const done = (text: string) => {
+    if (!button.isConnected) return;
+    button.textContent = text;
+    buttons.forEach(b => (b.disabled = false));
+  };
+  let cancelled = false, timer = 0, activeRec: MediaRecorder | null = null, activeStream: MediaStream | null = null;
+  void (async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (cancelled) { stream.getTracks().forEach(t => t.stop()); return; }
+      activeStream = stream;
+      const rec = new MediaRecorder(stream), chunks: Blob[] = [];
+      activeRec = rec;
+      rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+      rec.onstop = () => {
+        stream.getTracks().forEach(t => t.stop());
+        if (cancelled) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (cancelled) return;
+          state.p.clips[i] = String(reader.result);
+          const ok = keep();
+          done(ok ? `🎤 Grabar frase ${i + 1} ✔` : 'No se pudo guardar');
+          if (ok) void new Audio(state.p.clips[i]).play();
+        };
+        reader.readAsDataURL(new Blob(chunks, { type: rec.mimeType }));
+      };
+      rec.start();
+      button.textContent = '🔴 Grabando… habla ahora';
+      timer = later(() => { if (rec.state === 'recording') rec.stop(); }, 3000);
+    } catch {
+      if (!cancelled) done('No hay acceso al micrófono');
+    }
+  })();
+  return () => {
+    cancelled = true;
+    clearTimeout(timer);
+    if (activeRec && activeRec.state === 'recording') activeRec.stop();
+    activeStream?.getTracks().forEach(t => t.stop());
+  };
+}
+
+Object.assign(nav, { home, map, menu });
+home();

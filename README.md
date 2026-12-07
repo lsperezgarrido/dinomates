@@ -1,0 +1,49 @@
+# DinoMates
+
+Juego de cuentas y dinosaurios para el móvil que no exige leer: cada pregunta se dice en voz alta.
+
+## Probar en el ordenador
+
+    npm install
+    npm run dev
+
+## Publicar e instalar en el móvil
+1. `npm run build` (genera la PWA en `dist/`; la carpeta `dist` ya viene generada).
+2. Sube la carpeta `dist` a un alojamiento con HTTPS (Netlify, Cloudflare Pages, GitHub Pages).
+3. Abre la dirección en el móvil:
+   - Android (Chrome): menú ⋮ > Instalar aplicación / Añadir a pantalla de inicio.
+   - iPhone (Safari): Compartir > Añadir a pantalla de inicio.
+
+## Zona de padres
+En la pantalla de inicio, mantén pulsado ⚙️ durante 2 segundos. Desde ahí se elige la voz del móvil y el tono,
+se graban hasta 3 felicitaciones, se consulta el progreso de las cuentas, se desbloquean todos los niveles y se
+puede borrar el progreso.
+
+## Dónde tocar
+- `src/questions.ts`: niveles y dificultad de las cuentas (17 niveles; al añadir uno, siempre al final)
+- `src/games.ts`: menú 🎮 y los 22 juegos
+- `src/dino.ts`: dibujos y datos de los 43 animales
+- `src/main.ts`: pantallas, cuentas, álbum, ficha y zona de padres
+- `src/style.css`: todos los estilos
+
+## Juegos (botón 🎮 de la pantalla de inicio)
+22 juegos: ¿Quién es?, Casa y comida, Parejas, Tamaños, Mayor o menor, Antes y después, Pares e impares,
+Dobles y mitades, Patrones, Reloj, Pon la hora, Monedas, Letras, Colores y emociones, Formas, Empieza igual,
+Fósiles, Excava y encuentra, Rasca y cuenta, Rasca y suma, Rasca y resta y Mi dino.
+
+Los juegos de preguntas tienen 3 o 4 niveles que suben solos al acertar 4 de 5 a la primera. Parejas, Pon la hora,
+Excava y encuentra, Rasca y cuenta, Rasca y suma y Rasca y resta también tienen 4 niveles internos. Fósiles (3 huesos por ronda) y
+Mi dino (juego libre) no tienen niveles.
+
+Cada ronda de 5 preguntas da un premio (un dinosaurio nuevo) y una merienda para contar de 1 en 1, 2, 5, 10 o 100.
+El primero (Mosasaurus) viene de regalo; cuando ya están los 43, el premio es uno de los que ya tiene.
+
+Los datos de cada animal (tamaño, dieta, curiosidad) están en `src/dino.ts`; los juegos, en `src/games.ts`.
+El juego "Rugidos" se retiró porque confundía al niño: los sonidos son sintéticos y no se parecen a los reales.
+
+## Actualizar la versión publicada
+Sube la nueva carpeta `dist` al mismo sitio y dirección: así se conserva el progreso.
+Cierra la app del móvil y vuelve a abrirla (a veces hacen falta dos veces).
+
+## Voz
+En la zona de padres se puede elegir la voz, el tono y grabar felicitaciones.
