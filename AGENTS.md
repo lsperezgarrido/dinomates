@@ -74,6 +74,12 @@ desbloqueados (empieza en 1), así que subir el total no rompe partidas antiguas
 - **Voz:** usa `speechSynthesis` con la voz del móvil y el tono subido (parámetro de padres). Cada `say()` cancela
   la anterior. En escritorio sin voces en español no suena nada: no es un fallo.
 - **`later()` en vez de `setTimeout`** para pasar de pregunta: `screen()` cancela los temporizadores al cambiar de pantalla.
+- **Arrastrar con `setPointerCapture`:** `document.elementFromPoint` puede devolver el propio elemento arrastrado, no el
+  destino. Para soltar en una sala o hueco, comprobar la geometría con `getBoundingClientRect` (o desactivar
+  `pointer-events` mientras se arrastra). Pasó en Museo y Esqueleto.
+- **Memoria de colores:** cada color debe decirse en voz alta además de iluminarse; solo iluminar es confuso.
+- **Rimas:** las opciones van solo con dibujo, sin texto, y la voz enumera las opciones antes de elegir.
+- **Mi nombre:** si `childName` está vacío, pedir el nombre en la propia pantalla antes de empezar; no usar "Dino".
 - **Rugidos:** los sonidos son sintéticos e inventados y **no se parecen a los reales**; el juego "Rugidos" se retiró porque
   confundía al niño. Siguen sonando en la ficha, el premio y los fósiles. No presentarlos como sonidos reales.
 - **Exactitud:** Mosasaurus, Plesiosaurio, Pteranodon, Megalodón, Dimetrodon, Mamut y otros no son dinosaurios; las fichas

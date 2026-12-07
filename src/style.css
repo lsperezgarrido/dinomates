@@ -238,7 +238,7 @@ header .mini{display:inline-block;width:52px;height:40px;vertical-align:middle}
 .swatches{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:100%}
 .swatch{width:56px;height:56px;border-radius:50%;border:5px solid #fff;box-shadow:0 3px #0002}
 .swatch.on{outline:4px solid #2f4858}
-.color-art{width:min(86%,320px);aspect-ratio:4/3;flex:none}
+.color-art{width:min(86%,320px);aspect-ratio:4/3;flex:none;touch-action:none}
 .maze{width:min(90%,330px);aspect-ratio:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:3px;touch-action:none;flex:none}
 .cell{display:grid;place-items:center;background:#fffc;border-radius:10px;font-size:26px}
 .cell.wall{background:#a9774a}.cell.goal{background:#fff7c7}

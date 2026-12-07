@@ -1078,7 +1078,7 @@ function skeleton() {
       if (!b || b.classList.contains('fixed')) return;
       const r = b.getBoundingClientRect();
       offX = e.clientX - r.left; offY = e.clientY - r.top;
-      drag = b; b.classList.add('dragging'); b.setPointerCapture(e.pointerId);
+      drag = b; b.classList.add('dragging'); b.style.pointerEvents = 'none'; b.setPointerCapture(e.pointerId);
     };
     stage.onpointermove = e => {
       if (!drag) return;
@@ -1097,17 +1097,20 @@ function skeleton() {
     };
     stage.onpointerup = e => {
       if (!drag) return;
-      const t = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
-      const slot = t?.closest<HTMLElement>('.bone-slot');
-      if (slot && !slot.classList.contains('filled')) {
+      const slot = [...app.querySelectorAll<HTMLElement>('.bone-slot')].find(s => {
+        if (s.classList.contains('filled')) return false;
+        const r = s.getBoundingClientRect();
+        return e.clientX >= r.left - 8 && e.clientX <= r.right + 8 && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8;
+      });
+      if (slot) {
         slot.classList.add('filled');
         drag.classList.remove('dragging'); drag.classList.add('fixed');
-        drag.style.left = ''; drag.style.top = '';
+        drag.style.left = ''; drag.style.top = ''; drag.style.pointerEvents = '';
         slot.appendChild(drag);
         drag = null; placed++; tune([523, 660]);
         if (placed === slots.length) finish();
       } else {
-        drag.classList.remove('dragging'); drag = null;
+        drag.classList.remove('dragging'); drag.style.pointerEvents = ''; drag = null;
       }
     };
     say('Arrastra cada hueso a su sitio.');
@@ -1395,7 +1398,7 @@ function myName() {
   const g = { id: 'myname' };
   let n = 0, first = 0;
   const round = () => {
-    const name = (state.p.childName || 'Dino').trim() || 'Dino';
+    const name = state.p.childName.trim();
     const opts = shuffle([name, ...sample(['Luna', 'Marcos', 'Sara', 'Teo', 'Nora'], 2)]);
     const dots = Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">✏️</i>`).join('');
     screen('myname', `
@@ -1424,6 +1427,22 @@ function myName() {
     });
     say(`Toca tu nombre. Se dice ${name}.`);
   };
+  if (!(state.p.childName || '').trim()) {
+    screen('myname', `
+      <header><button class="round back" aria-label="Juegos">🎮</button><b>Mi nombre</b><span></span></header>
+      <div class="prompt">👶</div>
+      <p class="fact">Escribe tu nombre con ayuda de un adulto.</p>
+      <input class="cname myname-input" maxlength="12" placeholder="Tu nombre">
+      <button class="big save-name" aria-label="Guardar">💾</button>`);
+    tap('.back', menu);
+    tap('.save-name', () => {
+      const v = el<HTMLInputElement>('.myname-input').value.trim();
+      if (!v) return say('Escribe tu nombre.');
+      state.p.childName = v; save(state.p); tune([523, 659, 784]); round();
+    });
+    say('Escribe tu nombre con ayuda de un adulto.');
+    return;
+  }
   round();
 }const CLAPS: [string, string, number][] = [
   ['🥚', 'hue-vo', 2], ['🌋', 'vol-cán', 2], ['🦣', 'ma-mut', 2],
@@ -1454,11 +1473,12 @@ const rhymes = (lvl: number): Round => {
   const pool = lvl === 0 ? RHYMES.slice(0, 6) : RHYMES;
   const [emoji, word, rimE, rimW] = pick(pool);
   const others = sample(RHYMES.filter(r => r[3] !== rimW).map(r => [r[2], r[3]] as [string, string]), 2);
+  const choices = shuffle([[rimE, rimW], ...others]);
   return {
-    key: `R${word}${rimW}`, say: `¿Cuál rima con ${word}?`, thanks: `${rimW} rima con ${word}.`,
+    key: `R${word}${rimW}`, say: `¿Cuál rima con ${word}? ${choices.map(([, w]) => w).join(', ')}.`,
+    thanks: `${rimW} rima con ${word}.`,
     board: `<div class="prompt">🎵</div><div class="pic em">${emoji}</div><div class="name">${word}</div>`,
-    opts: shuffle([[rimE, rimW], ...others].map(([e, w]) =>
-      ({ html: `<span class="em">${e}</span><small>${w}</small>`, ok: w === rimW, say: w }))),
+    opts: choices.map(([e, w]) => ({ html: `<span class="em">${e}</span>`, ok: w === rimW, say: w })),
     help: box => { box.innerHTML = `<p class="arrow">🎵 ${word} → ${rimW}</p>`; },
   };
 };/* ---------- Motivación y juego libre (tanda 4) ---------- */
@@ -1543,7 +1563,7 @@ function museum() {
       if (!it) return;
       const r = it.getBoundingClientRect(), b = box.getBoundingClientRect();
       offX = e.clientX - r.left; offY = e.clientY - r.top;
-      drag = it; it.classList.add('dragging'); it.setPointerCapture(e.pointerId);
+      drag = it; it.classList.add('dragging'); it.style.pointerEvents = 'none'; it.setPointerCapture(e.pointerId);
       void b;
     };
     box.onpointermove = e => {
@@ -1562,18 +1582,20 @@ function museum() {
     };
     box.onpointerup = e => {
       if (!drag) return;
-      const t = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
-      const room = t?.closest<HTMLElement>('.room');
+      const room = [...app.querySelectorAll<HTMLElement>('.room')].find(r => {
+        const b = r.getBoundingClientRect();
+        return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom;
+      });
       if (room && room.dataset.h === drag.dataset.hab) {
         const i = Number(drag.dataset.i);
         drag.classList.remove('dragging');
-        drag.style.left = ''; drag.style.top = '';
+        drag.style.left = ''; drag.style.top = ''; drag.style.pointerEvents = '';
         room.appendChild(drag); drag = null; placed++;
         tune([523, 660]); say(`${SPECIES[ids[i]].name} vive en ${room.querySelector('small')!.textContent}.`);
         if (placed === ids.length) finish();
       } else {
         drag.classList.remove('dragging');
-        drag.style.left = ''; drag.style.top = ''; drag = null;
+        drag.style.left = ''; drag.style.top = ''; drag.style.pointerEvents = ''; drag = null;
         if (room) { tune([260, 220]); say('Esa sala no es. Prueba otra.'); }
       }
     };
@@ -1636,7 +1658,16 @@ function growing() {
     </svg>`);
   tap('.back', menu);
   tap('.swatch', b => { selected = b.dataset.c!; app.querySelectorAll('.swatch').forEach(s => s.classList.remove('on')); b.classList.add('on'); tune([523, 659]); });
-  tap('.region', b => { b.setAttribute('fill', selected); tune([400 + Math.floor(Math.random() * 300)]); });
+  const art = app.querySelector<SVGSVGElement>('.color-art')!;
+  let painting = false;
+  const paint = (e: PointerEvent) => {
+    const t = document.elementFromPoint(e.clientX, e.clientY);
+    const region = t?.closest<SVGElement>('.region');
+    if (region) { region.setAttribute('fill', selected); tune([400 + Math.floor(Math.random() * 300)]); }
+  };
+  art.onpointerdown = e => { painting = true; art.setPointerCapture(e.pointerId); paint(e); };
+  art.onpointermove = e => { if (painting) paint(e); };
+  art.onpointerup = art.onpointercancel = () => { painting = false; };
   tap('.reset', () => { app.querySelectorAll('.region').forEach(r => r.setAttribute('fill', '#fff')); say('Empezamos otra vez.'); });
   say('Elige un color y toca una parte del dino para pintarla.');
 }
@@ -1690,7 +1721,7 @@ function maze() {
 
 function simon() {
   const g = { id: 'simon' };
-  const F = [392, 523, 659, 784];
+  const F = [392, 523, 659, 784], NAMES = ['rojo', 'azul', 'verde', 'amarillo'];
   let n = 0, seq: number[] = [], input = 0;
   const round = () => {
     seq = n ? [...seq, rnd(0, 3)] : [rnd(0, 3)];
@@ -1704,7 +1735,7 @@ function simon() {
     let playing = true, i = 0;
     const flash = (k: number) => {
       const pad = app.querySelector<HTMLElement>(`.pad[data-k="${k}"]`)!;
-      pad.classList.add('on'); tune([F[k]]);
+      pad.classList.add('on'); tune([F[k]]); say(NAMES[k]);
       later(() => pad.classList.remove('on'), 400);
     };
     const playNext = () => {
