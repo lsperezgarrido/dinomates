@@ -71,6 +71,9 @@ desbloqueados (empieza en 1), así que subir el total no rompe partidas antiguas
   (pasó con `dig`), los estilos se pisan. Por eso la pantalla de fósiles se llama `digging`.
 - **Progreso guardado:** `store.ts` fusiona lo guardado con los valores por defecto, así que se pueden añadir campos
   nuevos sin romper datos antiguos. No cambiar el significado de los existentes ni la clave `dinomates-v1`.
+- **Copia de seguridad:** la zona de padres exporta `state.p` como JSON descargable y permite importarlo desde archivo o
+  texto. Al importar se fusiona con `reset()`, se pasa por `migrate()`, se pide confirmación y, si `save()` falla, se
+  recupera el progreso anterior.
 - **Botón atrás de Android:** `core.ts` mete una entrada en el historial al salir del inicio y, al pulsar atrás, hace clic
   en `.back` (o `.next` en el premio). Toda pantalla nueva que no sea el inicio debe tener un `.back`.
 - **Voz:** usa `speechSynthesis` con la voz del móvil y el tono subido (parámetro de padres). Cada `say()` cancela

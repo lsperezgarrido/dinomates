@@ -290,7 +290,10 @@ function parents() {
       <input class="text limit" type="number" min="0" max="120" value="${p.timeLimit}"></label>
     <button class="text report">📊 Ver informe</button>
     <h3>Copia de seguridad</h3>
-    <p>Si cambias de móvil, copia este texto. Para recuperarlo, pégalo abajo y pulsa el botón.</p>
+    <p>Para seguir en otro móvil, descarga una copia. En el otro dispositivo, carga ese archivo (o pega el texto) y el niño continuará por donde iba.</p>
+    <button class="text export">⬇️ Descargar copia</button>
+    <button class="text restore">⬆️ Cargar una copia</button>
+    <input class="restore-file" type="file" accept="application/json,.json" hidden>
     <textarea class="dump" spellcheck="false">${esc(JSON.stringify(p))}</textarea>
     <button class="text import">Cargar el texto</button>
     <button class="text unlock">Desbloquear todos los niveles</button>
@@ -327,14 +330,35 @@ function parents() {
   tap('.wipe', () => { if (confirm('¿Borrar todo el progreso?')) { state.p = reset(); keep(); parents(); } });
   tap('.lvl .minus', b => stepGl(b, -1));
   tap('.lvl .plus', b => stepGl(b, 1));
+  const readBackup = (text: string) => {
+    const data = JSON.parse(text);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('no es progreso');
+    if (!confirm('¿Reemplazar el progreso de este dispositivo por la copia?')) return;
+    const before = state.p;
+    state.p = migrate({ ...reset(), ...data });
+    if (!keep()) { state.p = before; say('No se pudo guardar'); return; }
+    say('Progreso cargado.');
+    parents();
+  };
+  tap('.export', () => {
+    const blob = new Blob([JSON.stringify(state.p)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dinomates-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    say('Copia descargada.');
+  });
+  tap('.restore', () => el<HTMLInputElement>('.restore-file').click());
+  el<HTMLInputElement>('.restore-file').onchange = async e => {
+    const input = e.target as HTMLInputElement, file = input.files?.[0];
+    if (!file) return;
+    try { readBackup(await file.text()); } catch { say('Ese archivo no vale'); }
+    input.value = '';
+  };
   tap('.import', () => {
-    try {
-      const data = JSON.parse(el<HTMLTextAreaElement>('.dump').value);
-      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('no es progreso');
-      state.p = migrate({ ...reset(), ...data });
-      if (!keep()) say('No se pudo guardar');
-      parents();
-    } catch { say('Ese texto no vale'); }
+    try { readBackup(el<HTMLTextAreaElement>('.dump').value); } catch { say('Ese texto no vale'); }
   });
   tap('.back', home);
 }

@@ -17,8 +17,8 @@ Juego de cuentas y dinosaurios para el móvil que no exige leer: cada pregunta s
 ## Zona de padres
 En la pantalla de inicio, mantén pulsado ⚙️ durante 2 segundos. Desde ahí se elige la voz del móvil y el tono,
 se graban hasta 3 felicitaciones, se consulta el progreso de las cuentas, se sube o baja el nivel de cada juego,
-se ve un informe con lo más jugado y niveles sugeridos, se ajusta el límite de tiempo suave, se copia y restaura
-el progreso, se desbloquean todos los niveles y se puede borrar el progreso.
+se ve un informe con lo más jugado y niveles sugeridos, se ajusta el límite de tiempo suave, se descarga, copia y
+restaura el progreso (para seguir en otro móvil), se desbloquean todos los niveles y se puede borrar el progreso.
 
 ## Dónde tocar
 - `src/questions.ts`: niveles y dificultad de las cuentas (17 niveles; al añadir uno, siempre al final)
