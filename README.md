@@ -47,6 +47,9 @@ Cada ronda de 5 preguntas da un premio (un dinosaurio nuevo) y una merienda para
 El primero (Mosasaurus) viene de regalo. Cuando ya están los 43, empieza la segunda colección: 8 complementos
 (🎈 🌈 🍦 🧸 🚀 🎸 🏅 🦴) para poner a los dinosaurios en Mi dino. Se ven en el álbum como "Complementos X / 8".
 
+Crea tu dino guarda varios dinos (hasta 12), con 6 cabezas, 6 cuerpos, 6 colas, 10 colores, patrones, adornos y ojos.
+Cada dino se puede volver a editar desde su ficha del álbum con el botón ✏️.
+
 Los datos de cada animal (tamaño, dieta, curiosidad) están en `src/dino.ts`; los juegos, en `src/games.ts`.
 El juego "Rugidos" se retiró porque confundía al niño: los sonidos son sintéticos y no se parecen a los reales.
 

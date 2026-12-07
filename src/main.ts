@@ -2,10 +2,10 @@ import './style.css';
 import { LEVELS, rnd, type Question } from './questions';
 import { SPECIES, dino } from './dino';
 import { say, tune, chomp, roar, spanishVoices } from './audio';
-import { reset, save } from './store';
+import { reset, save, migrate } from './store';
 import { showHelp } from './help';
 import { arena, type Item } from './arena';
-import { menu, GAMES, customSvg } from './games';
+import { menu, GAMES, customSvg, openDinoEditor } from './games';
 import { reward } from './rewards';
 import { ROUND, app, state, nav, screen, el, tap, owned, later, world, bubbles, heroSvg, heroHtml, syncVoice, celebrate, accOwned, extraAcc, accList, collectionFull, notePlay, noteMiss, armSleep } from './core';
 
@@ -156,14 +156,14 @@ function album() {
       const has = i < owned();
       return `<li><button data-i="${i}" class="${i === state.p.hero ? 'chosen' : ''}" aria-label="${has ? s.name : 'Por descubrir'}">
         ${dino(i, !has)}<small>${has ? s.name : '?'}</small></button></li>`;
-    }).join('')}${state.p.custom ? `<li><button class="chosen" data-custom aria-label="${esc(state.p.custom.name)}">${customSvg(state.p.custom)}<small>${esc(state.p.custom.name)}</small></button></li>` : ''}</ul>
+    }).join('')}${state.p.custom.map(c => `<li><button data-custom="${c.id}" aria-label="${esc(c.name)}">${customSvg(c)}<small>${esc(c.name)}</small></button></li>`).join('')}</ul>
     <p class="fact">🏅 ${state.p.missionStars} misiones · 🪙 ${state.p.coins} monedas</p>
     <h3 class="accs-title">Complementos <small>${accOwned()} / ${extraAcc()}</small></h3>
     <ul class="accs">${accList().map(e => `<li><span class="acc-big">${e}</span></li>`).join('')}
       ${Array.from({ length: extraAcc() - accOwned() }, () => '<li class="locked"><span class="acc-big">🔒</span></li>').join('')}</ul>`);
   tap('.back', map);
   tap('.album li button', b => {
-    if (b.hasAttribute('data-custom')) return fichaCustom();
+    if (b.hasAttribute('data-custom')) return fichaCustom(b.dataset.custom!);
     const i = Number(b.dataset.i);
     if (i >= owned()) return say('Supera más rondas para descubrirlo.');
     ficha(i);
@@ -195,16 +195,19 @@ function ficha(i: number) {
   later(() => say(`${s.name}. ${s.fact}`), 1300);
 }
 
-function fichaCustom() {
-  const c = state.p.custom!;
+function fichaCustom(id: string) {
+  const c = state.p.custom.find(x => x.id === id);
+  if (!c) return album();
   const esc = (t: string) => t.replace(/[&<>"]/g, ch => `&#${ch.charCodeAt(0)};`);
   screen('ficha', `
-    <header><button class="round back" aria-label="Volver">⬅️</button><span></span><span></span></header>
+    <header><button class="round back" aria-label="Volver">⬅️</button>
+      <button class="round edit-dino" aria-label="Editar">✏️</button></header>
     <div class="pic fich">${customSvg(c)}</div>
     <h2>${esc(c.name)}</h2>
-    <p class="fact">Es el dino que has creado tú.</p>
+    <p class="fact">Es uno de tus dinos creados.</p>
     <div class="row"><button class="big roar" aria-label="Escuchar">🔊</button></div>`);
   tap('.back', album);
+  tap('.edit-dino', () => openDinoEditor(c.id, () => fichaCustom(c.id)));
   tap('.roar', () => say(`Este es ${c.name}, tu dino.`));
   say(`Este es ${c.name}, tu dino.`);
 }
@@ -324,7 +327,7 @@ function parents() {
     try {
       const data = JSON.parse(el<HTMLTextAreaElement>('.dump').value);
       if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('no es progreso');
-      state.p = { ...reset(), ...data };
+      state.p = migrate({ ...reset(), ...data });
       if (!keep()) say('No se pudo guardar');
       parents();
     } catch { say('Ese texto no vale'); }

@@ -219,12 +219,22 @@ header .mini{display:inline-block;width:52px;height:40px;vertical-align:middle}
 .incu-count b{background:#fff;border-radius:16px;padding:0 16px}
 .map-pic{width:min(45%,150px);aspect-ratio:4/3}
 .cpreview{width:min(52%,170px);aspect-ratio:4/3;flex:none}
+.create{overflow:hidden}
+.create-scroll{width:100%;flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:4px;padding:2px 0 8px}
 .create-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;width:100%;flex:none}
 .create-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:center;width:100%;flex:none}
 .create-row b{width:100%;font-size:14px;text-align:center}
 .create-row button{width:46px;height:46px;border-radius:14px;background:#fff;box-shadow:0 3px #0002;font-weight:900;font-size:20px}
 .create-grid .create-row button{width:34px;height:38px;font-size:16px;border-radius:11px}
 .create-row button.on{outline:4px solid #ff8a4c;background:#fff7c7}
+.create-row button.color{width:40px;height:40px}
+.del:disabled{opacity:.3}
+.custom-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.custom-card{width:100%;background:#fff;border-radius:22px;padding:8px;box-shadow:0 5px #0002;display:flex;flex-direction:column;align-items:center}
+.custom-card svg{width:90%;height:auto;aspect-ratio:4/3}
+.custom-card small{font-weight:900;font-size:15px}
+.custom-card.new{min-height:140px;justify-content:center;background:#fffd}
+.custom-card.new b{font-size:52px}
 .create-row button.color{border:4px solid #fff}
 .create-save{display:flex;gap:10px;width:100%;align-items:center;flex:none}
 .create-save .csave{min-width:74px;min-height:64px;font-size:32px;border-radius:20px;background:#ff8a4c;color:#fff}

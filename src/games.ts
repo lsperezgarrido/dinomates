@@ -1,7 +1,7 @@
 import { SPECIES, dino, wear, ACCESSORIES, BASE_ACC } from './dino';
 import { say, tune, chomp, roar } from './audio';
 import { LEVELS, options, rnd, shuffle } from './questions';
-import { save, type CustomDino } from './store';
+import { save, newDinoId, type CustomDino } from './store';
 import { arena, type Item } from './arena';
 import { reward } from './rewards';
 import { ROUND, app, state, nav, screen, el, tap, world, bubbles, heroHtml, later, celebrate, accOwned, extraAcc, owned, notePlay, noteMiss } from './core';
@@ -1259,65 +1259,139 @@ const mapGame = (lvl: number): Round => {
 
 export const customSvg = (c: CustomDino) => {
   const col = c.color || '#5a9e48';
-  const heads = [
-    `<circle cx="152" cy="54" r="26" fill="${col}"/>`,
-    `<path d="M130 70Q146 32 178 34L196 56Q186 76 152 76z" fill="${col}"/>`,
-    `<ellipse cx="158" cy="50" rx="34" ry="22" fill="${col}"/>`,
+  const heads: [string, number, number][] = [
+    [`<circle cx="152" cy="54" r="26" fill="${col}"/>`, 168, 48],
+    [`<path d="M130 70Q146 32 178 34L196 56Q186 76 152 76z" fill="${col}"/>`, 176, 50],
+    [`<ellipse cx="158" cy="52" rx="38" ry="20" fill="${col}"/><path d="M188 52l10 6-10 4z" fill="${col}"/>`, 174, 48],
+    [`<circle cx="152" cy="54" r="25" fill="${col}"/><path d="M140 34l6-18 10 16zM160 32l8-18 8 18z" fill="#fff1cf"/>`, 168, 50],
+    [`<path d="M128 66Q140 28 168 32Q192 36 190 58Q184 76 152 76Q134 74 128 66z" fill="${col}"/><path d="M136 34l-4-16 12 10zM154 30l2-16 10 14z" fill="${col}"/>`, 172, 50],
+    [`<ellipse cx="150" cy="56" rx="26" ry="22" fill="${col}"/><path d="M172 54l24 8-24 8z" fill="#f4c242"/>`, 160, 50],
   ];
   const bodies = [
     `<ellipse cx="90" cy="88" rx="52" ry="32" fill="${col}"/>`,
     `<ellipse cx="90" cy="88" rx="38" ry="40" fill="${col}"/>`,
     `<path d="M40 88Q70 50 130 58Q160 64 156 104Q120 126 60 112z" fill="${col}"/>`,
+    `<circle cx="92" cy="88" r="38" fill="${col}"/>`,
+    `<ellipse cx="90" cy="90" rx="50" ry="24" fill="${col}"/>`,
+    `<path d="M38 92Q40 54 90 50Q140 46 150 88Q146 118 96 116Q50 116 38 92z" fill="${col}"/>`,
   ];
   const tails = [
     `<path d="M52 86Q20 84 6 108Q38 112 62 104z" fill="${col}"/>`,
     `<path d="M54 88Q22 70 4 52Q26 96 62 106z" fill="${col}"/>`,
     `<path d="M54 90Q28 96 8 128Q42 118 66 104z" fill="${col}"/>`,
+    `<path d="M54 88Q22 70 4 52Q26 96 62 106z" fill="${col}"/><path d="M22 66l-14-14 12 2zM34 58l-8-18 12 8z" fill="${col}"/>`,
+    `<path d="M54 90Q24 98 8 122" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"/><circle cx="8" cy="124" r="13" fill="${col}"/>`,
+    `<path d="M58 88Q34 92 14 116L10 128 24 124 30 134 38 118Q48 104 66 102z" fill="${col}"/>`,
   ];
+  const [headArt, ex, ey] = heads[(c.head ?? 0) % heads.length];
+  const bodyArt = bodies[(c.body ?? 0) % bodies.length];
+  const tailArt = tails[(c.tail ?? 0) % tails.length];
   const legs = `<rect x="68" y="104" width="16" height="38" rx="8" fill="${col}"/><rect x="104" y="104" width="16" height="38" rx="8" fill="${col}"/>`;
-  return `<svg viewBox="0 0 200 150" aria-hidden="true">${tails[c.tail % 3]}${bodies[c.body % 3]}${legs}${heads[c.head % 3]}
-    <circle cx="168" cy="48" r="6" fill="#fff"/><circle cx="169" cy="48" r="3" fill="#213744"/></svg>`;
+  const patterns = [
+    '',
+    `<circle cx="72" cy="82" r="5" fill="rgba(0,0,0,.18)"/><circle cx="92" cy="96" r="6" fill="rgba(0,0,0,.18)"/><circle cx="112" cy="80" r="4" fill="rgba(0,0,0,.18)"/>`,
+    `<path d="M62 70v30M78 64v38M94 62v40M110 68v30" stroke="rgba(0,0,0,.18)" stroke-width="5" stroke-linecap="round"/>`,
+    `<ellipse cx="92" cy="99" rx="30" ry="14" fill="rgba(255,255,255,.4)"/>`,
+  ];
+  const pattern = patterns[(c.pattern ?? 0) % patterns.length];
+  const extra = (c.extra ?? 0) % 5;
+  const wings = extra === 2
+    ? `<path d="M70 72Q36 36 8 46Q30 76 62 88z" fill="rgba(255,255,255,.55)"/><path d="M112 72Q146 36 176 46Q154 76 120 88z" fill="rgba(255,255,255,.55)"/>`
+    : '';
+  const front = extra === 1
+    ? `<path d="M${ex - 18} ${ey - 24}l4-14 10 10zM${ex + 8} ${ey - 26}l10-12 4 16z" fill="#fff1cf"/>`
+    : extra === 3
+      ? `<path d="M58 66l8-18 8 18zM78 58l8-20 8 20zM98 56l8-20 8 20z" fill="rgba(0,0,0,.25)"/>`
+      : extra === 4
+        ? `<path d="M${ex - 16} ${ey - 30}l4-12 8 8 8-14 8 14 8-8 4 12z" fill="#ffd23f"/>`
+        : '';
+  const eyeMode = (c.eyes ?? 0) % 3;
+  const eyeArt = eyeMode === 1
+    ? `<path d="M${ex - 7} ${ey + 1}q7-8 14 0" fill="none" stroke="#213744" stroke-width="3" stroke-linecap="round"/>`
+    : eyeMode === 2
+      ? `<circle cx="${ex}" cy="${ey}" r="9" fill="#fff"/><circle cx="${ex + 2}" cy="${ey + 1}" r="5" fill="#213744"/><circle cx="${ex + 4}" cy="${ey - 2}" r="1.5" fill="#fff"/>`
+      : `<circle cx="${ex}" cy="${ey}" r="6" fill="#fff"/><circle cx="${ex + 1.5}" cy="${ey + .5}" r="3.5" fill="#213744"/><circle cx="${ex + 3}" cy="${ey - 1}" r="1.2" fill="#fff"/>`;
+  return `<svg viewBox="0 0 200 150" aria-hidden="true">${tailArt}${wings}${bodyArt}${pattern}${legs}${headArt}${front}${eyeArt}</svg>`;
 };
 
+const CUSTOM_COLORS: [string, string][] = [
+  ['verde', '#5a9e48'], ['azul', '#2f86bd'], ['naranja', '#e8662c'], ['rosa', '#d9709a'], ['morado', '#7b78c9'],
+  ['rojo', '#d64545'], ['amarillo', '#e0b52e'], ['turquesa', '#2fa8a0'], ['marrón', '#8a6a45'], ['gris', '#7a8a99'],
+];
+
 function createDino() {
+  if (!state.p.custom.length) return editDino(undefined, menu);
   const esc = (t: string) => t.replace(/[&<>"]/g, ch => `&#${ch.charCodeAt(0)};`);
-  const c: CustomDino = { ...(state.p.custom ?? { name: '', head: 0, body: 0, tail: 0, color: '#5a9e48' }) };
-  const colors = [['verde', '#5a9e48'], ['azul', '#2f86bd'], ['naranja', '#e8662c'], ['rosa', '#d9709a'], ['morado', '#7b78c9']];
-  const row = (label: string, cls: string, n: number) =>
+  screen('creategallery', `
+    <header><button class="round back" aria-label="Juegos">🎮</button><b>Mis dinos</b><span></span></header>
+    <div class="custom-grid">${state.p.custom.map(c => `<button class="custom-card" data-id="${c.id}" aria-label="${esc(c.name)}">
+      ${customSvg(c)}<small>${esc(c.name)}</small></button>`).join('')}
+      ${state.p.custom.length < 12 ? '<button class="custom-card custom-new" data-new="1" aria-label="Nuevo dino"><b>＋</b><small>Nuevo</small></button>' : ''}</div>`);
+  tap('.back', menu);
+  tap('.custom-card', b => {
+    if (b.hasAttribute('data-new')) return editDino(undefined, createDino);
+    editDino(b.dataset.id, createDino);
+  });
+  say('Elige un dino para cambiarlo o crea uno nuevo.');
+}
+
+function editDino(id?: string, back: () => void = createDino) {
+  const existing = id ? state.p.custom.find(c => c.id === id) : undefined;
+  if (!existing && state.p.custom.length >= 12) { say('Ya tienes muchos dinos. Edita uno o borra otro.'); return back(); }
+  const c: CustomDino = existing ? { ...existing } : {
+    id: newDinoId(), name: '', head: 0, body: 0, tail: 0, color: '#5a9e48', pattern: 0, extra: 0, eyes: 0,
+  };
+  const esc = (t: string) => t.replace(/[&<>"]/g, ch => `&#${ch.charCodeAt(0)};`);
+  const row = (label: string, cls: string, n: number, symbols?: string[]) =>
     `<div class="create-row"><b>${label}</b>${Array.from({ length: n }, (_, i) =>
-      `<button class="${cls}" data-i="${i}" aria-label="${label} ${i + 1}">${i + 1}</button>`).join('')}</div>`;
+      `<button class="${cls}" data-i="${i}" aria-label="${label} ${i + 1}">${symbols?.[i] ?? i + 1}</button>`).join('')}</div>`;
   screen('create', `
-    <header><button class="round back" aria-label="Juegos">🎮</button><b>Tu dino</b><span></span></header>
+    <header><button class="round back" aria-label="Volver">⬅️</button><b>${existing ? 'Editar dino' : 'Nuevo dino'}</b>
+      <button class="round del" aria-label="Borrar" ${existing ? '' : 'disabled'}>🗑️</button></header>
     <div class="cpreview" id="cpreview">${customSvg(c)}</div>
-    <div class="create-grid">
-      ${row('Cabeza', 'head', 3)}${row('Cuerpo', 'body', 3)}${row('Cola', 'tail', 3)}
+    <div class="create-scroll">
+      ${row('Cabeza', 'head', 6)}${row('Cuerpo', 'body', 6)}${row('Cola', 'tail', 6)}
+      <div class="create-row"><b>Color</b>${CUSTOM_COLORS.map(([nm, hex]) =>
+        `<button class="color" data-c="${hex}" aria-label="${nm}" style="background:${hex}"></button>`).join('')}</div>
+      ${row('Patrón', 'pattern', 4, ['—', '⚫', '▥', '◻️'])}${row('Adorno', 'extra', 5, ['—', '🦄', '🪽', '🌵', '👑'])}${row('Ojos', 'eyes', 3, ['🙂', '😊', '😮'])}
     </div>
-    <div class="create-row"><b>Color</b>${colors.map(([nm, hex]) =>
-      `<button class="color ${c.color === hex ? 'on' : ''}" data-c="${hex}" aria-label="${nm}" style="background:${hex}"></button>`).join('')}</div>
     <div class="create-save"><input class="cname" value="${esc(c.name)}" maxlength="12" placeholder="Mi dino"><button class="big csave" aria-label="Guardar">💾</button></div>`);
   const mark = (sel: string, val: number) => app.querySelectorAll<HTMLElement>(sel).forEach(b => b.classList.toggle('on', Number(b.dataset.i) === val));
   const draw = () => {
     el('#cpreview').innerHTML = customSvg(c);
     mark('button.head', c.head); mark('button.body', c.body); mark('button.tail', c.tail);
+    mark('button.pattern', c.pattern); mark('button.extra', c.extra); mark('button.eyes', c.eyes);
+    app.querySelectorAll<HTMLElement>('.color').forEach(b => b.classList.toggle('on', b.dataset.c === c.color));
   };
-  tap('.back', menu);
-  tap('button.head', b => { c.head = Number(b.dataset.i); draw(); tune([523, 659]); });
-  tap('button.body', b => { c.body = Number(b.dataset.i); draw(); tune([523, 659]); });
-  tap('button.tail', b => { c.tail = Number(b.dataset.i); draw(); tune([523, 659]); });
-  tap('.color', b => {
-    c.color = b.dataset.c!;
-    app.querySelectorAll('.color').forEach(x => x.classList.toggle('on', x === b));
-    draw(); tune([523, 659]);
+  const pick = (sel: string, key: 'head' | 'body' | 'tail' | 'pattern' | 'extra' | 'eyes') =>
+    tap(sel, b => { c[key] = Number(b.dataset.i); draw(); tune([523, 659]); });
+  tap('.back', back);
+  tap('.del', () => {
+    if (!existing || !confirm('¿Borrar este dino?')) return;
+    state.p.custom = state.p.custom.filter(x => x.id !== existing.id);
+    save(state.p); tune([260, 220]); say('Dino borrado.');
+    state.p.custom.length ? createDino() : menu();
   });
+  pick('button.head', 'head'); pick('button.body', 'body'); pick('button.tail', 'tail');
+  pick('button.pattern', 'pattern'); pick('button.extra', 'extra'); pick('button.eyes', 'eyes');
+  tap('.color', b => { c.color = b.dataset.c!; draw(); tune([523, 659]); });
   draw();
   tap('.csave', () => {
     c.name = el<HTMLInputElement>('.cname').value.trim() || 'Mi dino';
-    state.p.custom = { ...c }; save(state.p);
+    if (existing) {
+      const i = state.p.custom.findIndex(x => x.id === existing.id);
+      if (i >= 0) state.p.custom[i] = c;
+    } else state.p.custom.push(c);
+    save(state.p);
     tune([523, 659, 784, 1047]); say(`¡Guardado! ${c.name} está en tu álbum.`);
-    el('.csave').textContent = '✔';
+    if (back === menu) createDino(); else back();
   });
-  say('Elige la cabeza, el cuerpo, la cola y el color. Luego ponle nombre.');
-}/* ---------- Primeras letras y escritura (tanda 3) ---------- */
+  say(existing ? 'Cambia las piezas y guarda.' : 'Crea tu dino: elige piezas, color y nombre.');
+}
+
+export function openDinoEditor(id: string, back: () => void) { editDino(id, back); }
+
+/* ---------- Primeras letras y escritura (tanda 3) ---------- */
 const GLYPHS: Record<string, number[][][]> = {
   '0': [[[50, 10], [80, 25], [85, 60], [60, 85], [25, 75], [15, 45], [30, 15], [50, 10]]],
   '1': [[[35, 20], [50, 10], [50, 90]], [[25, 90], [75, 90]]],
