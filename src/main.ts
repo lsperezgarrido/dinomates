@@ -7,7 +7,7 @@ import { showHelp } from './help';
 import { arena, type Item } from './arena';
 import { menu, GAMES, customSvg } from './games';
 import { reward } from './rewards';
-import { ROUND, app, state, nav, screen, el, tap, owned, later, world, bubbles, heroSvg, heroHtml, syncVoice, celebrate, accOwned, extraAcc, accList, collectionFull } from './core';
+import { ROUND, app, state, nav, screen, el, tap, owned, later, world, bubbles, heroSvg, heroHtml, syncVoice, celebrate, accOwned, extraAcc, accList, collectionFull, notePlay, noteMiss, armSleep } from './core';
 
 // Niveles máximos de los juegos que no los declaran en GAMES
 const GL_MAX: Record<string, number> = { memory: 4, clockset: 4, sfind: 4, scount: 4, ssum: 4, ssub: 4 };
@@ -20,7 +20,7 @@ function home() {
       <button class="big games" aria-label="Juegos">🎮</button></div>
     <div class="gear-row"><button class="parents" aria-label="Zona de padres: mantener pulsado">⚙️</button></div>`);
   tap('.hero', () => { roar(state.p.hero); say(`¡Soy ${SPECIES[state.p.hero].name}!`); });
-  tap('.play', () => { tune([523, 659, 784]); say('¡Hola! ¡Vamos a hacer cuentas!'); map(); });
+  tap('.play', () => { notePlay('cuentas'); tune([523, 659, 784]); say('¡Hola! ¡Vamos a hacer cuentas!'); map(); });
   tap('.games', () => { tune([659, 784, 1047]); say('¡A jugar!'); menu(); });
   // Zona de padres: mantener pulsado el engranaje 2 s (o 5 toques rápidos).
   // Se usan eventos touch, no pointer: en Android el long-press sobre un botón dispara
@@ -114,7 +114,7 @@ function play(level: number, n = 0, firstTry = 0, previous = '') {
     const value = Number(b.dataset.v);
     if (value !== q.answer) {
       mistakes++;
-      state.p.fail[level] = (state.p.fail[level] ?? 0) + 1; save(state.p);
+      state.p.fail[level] = (state.p.fail[level] ?? 0) + 1; noteMiss('cuentas'); save(state.p);
       b.classList.add('off');
       tune([260, 220]);
       say(`Ese es el ${value}. ¡Casi! Vamos a mirarlo juntos.`);
@@ -209,6 +209,42 @@ function fichaCustom() {
   say(`Este es ${c.name}, tu dino.`);
 }
 
+function report() {
+  const p = state.p;
+  const entries = GAMES.map(g => ({
+    id: g.id, name: g.name, plays: p.playCount[g.id] ?? 0, misses: p.missCount[g.id] ?? 0, max: g.levels ?? GL_MAX[g.id] ?? 0,
+  }));
+  entries.push({ id: 'cuentas', name: 'Cuentas', plays: p.playCount.cuentas ?? 0, misses: p.missCount.cuentas ?? 0, max: 0 });
+  const top = entries.filter(e => e.plays).sort((a, b) => b.plays - a.plays).slice(0, 5);
+  const hard = entries.filter(e => e.plays).sort((a, b) =>
+    b.misses / Math.max(1, b.plays) - a.misses / Math.max(1, a.plays)).slice(0, 3);
+  const suggest = (e: typeof entries[number]) => {
+    if (!e.max || !e.plays) return '—';
+    const cur = Math.min(p.gl[e.id] ?? 0, e.max - 1) + 1;
+    const rate = e.misses / Math.max(1, e.plays);
+    return rate > .4 && cur > 1 ? `bajar a ${cur - 1}` : rate < .1 && cur < e.max ? `subir a ${cur + 1}` : `mantener ${cur}`;
+  };
+  const worstLevel = LEVELS.map((l, i) => ({ name: l.name, i, f: p.fail[i] ?? 0 })).sort((a, b) => b.f - a.f)[0];
+  screen('report', `
+    <header><button class="round back" aria-label="Volver">⬅️</button><b>Informe</b><span></span></header>
+    <h3>Lo más jugado</h3>
+    <table class="report-table"><tr><th>Juego</th><th>Veces</th><th>Fallos</th><th>Nivel</th></tr>
+    ${top.map(e => `<tr><td>${e.name}</td><td>${e.plays}</td><td>${e.misses}</td><td>${suggest(e)}</td></tr>`).join('')}</table>
+    <h3>Dónde se atasca</h3>
+    ${hard.map(e => `<p class="fact">${e.name}: ${e.misses} fallos de ${e.plays} intentos. Sugerencia: ${suggest(e)}.</p>`).join('') || '<p class="fact">Todavía no hay datos.</p>'}
+    ${worstLevel && worstLevel.f ? `<p class="fact">Cuentas: más fallos en “${worstLevel.name}” (${worstLevel.f}).</p>` : ''}
+    <button class="text apply">Aplicar niveles sugeridos</button>`);
+  tap('.back', parents);
+  tap('.apply', () => {
+    for (const e of entries) {
+      if (!e.max || !e.plays) continue;
+      const cur = Math.min(p.gl[e.id] ?? 0, e.max - 1);
+      const rate = e.misses / Math.max(1, e.plays);
+      p.gl[e.id] = rate > .4 ? Math.max(0, cur - 1) : rate < .1 ? Math.min(e.max - 1, cur + 1) : cur;
+    }
+    save(state.p); say('Niveles ajustados.'); report();
+  });
+}
 function parents() {
   const p = state.p;
   const esc = (t: string) => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -242,6 +278,10 @@ function parents() {
         <button class="minus" ${v <= 1 ? 'disabled' : ''} aria-label="Bajar nivel">−</button><b>${v}/${max}</b>
         <button class="plus" ${v >= max ? 'disabled' : ''} aria-label="Subir nivel">+</button></div></td></tr>`;
     }).join('')}</table>
+    <h3>Tiempo de juego</h3>
+    <label>Minutos hasta que el dino se duerme (0 = nunca)
+      <input class="text limit" type="number" min="0" max="120" value="${p.timeLimit}"></label>
+    <button class="text report">📊 Ver informe</button>
     <h3>Copia de seguridad</h3>
     <p>Si cambias de móvil, copia este texto. Para recuperarlo, pégalo abajo y pulsa el botón.</p>
     <textarea class="dump" spellcheck="false">${esc(JSON.stringify(p))}</textarea>
@@ -249,7 +289,7 @@ function parents() {
     <button class="text unlock">Desbloquear todos los niveles</button>
     <button class="text wipe">Borrar progreso</button>
     <button class="text back">Volver</button>`);
-  const keep = () => { const ok = save(state.p); syncVoice(); return ok; };
+  const keep = () => { const ok = save(state.p); syncVoice(); armSleep(); return ok; };
   // Cambia el nivel de un juego sin repintar el panel (así no se pierde el scroll)
   const stepGl = (b: HTMLElement, d: number) => {
     const box = b.parentElement!, id = box.dataset.id!, max = Number(box.dataset.max);
@@ -271,6 +311,8 @@ function parents() {
   el<HTMLInputElement>('.child-name').onchange = e => { p.childName = (e.target as HTMLInputElement).value.trim(); keep(); };
   sel.onchange = e => { p.voiceName = (e.target as HTMLSelectElement).value; keep(); };
   el<HTMLInputElement>('.pitch').onchange = e => { p.pitch = Number((e.target as HTMLInputElement).value); keep(); };
+  el<HTMLInputElement>('.limit').onchange = e => { p.timeLimit = Math.max(0, Math.min(120, Number((e.target as HTMLInputElement).value))); keep(); };
+  tap('.report', report);
   tap('.try', () => say('¡Hola! Soy tu amigo Mosasaurus.'));
   tap('.rec', b => { abortRec = record(Number(b.dataset.i), b, keep); });
   tap('.clear', () => { p.clips = []; keep(); parents(); });

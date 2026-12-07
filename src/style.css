@@ -248,6 +248,10 @@ header .mini{display:inline-block;width:52px;height:40px;vertical-align:middle}
 .p0{background:#e53935}.p1{background:#1e88e5}.p2{background:#43a047}.p3{background:#fdd835}
 .turn{font-size:20px;font-weight:900;text-align:center;width:100%}
 .duo-opts{display:flex;gap:12px;justify-content:center;width:100%;flex-wrap:wrap}
+/* ---- Para ti ---- */
+.report-table{width:100%;border-collapse:collapse;font-size:14px}
+.report-table th,.report-table td{padding:6px 4px;border-bottom:1px solid #ddd;text-align:left}
+.sleep{justify-content:center;gap:24px}.sleep h1{font-size:96px}
 .accs-title{width:100%;flex:none;margin-top:8px;font-size:20px}
 .accs-title small{font-weight:700;opacity:.6}
 .accs{list-style:none;display:flex;flex-wrap:wrap;gap:10px;width:100%;justify-content:center;flex:none;padding-bottom:16px}

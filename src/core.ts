@@ -21,6 +21,18 @@ export const accOwned = () => Math.max(0, Math.min(state.p.gear, extraAcc()));
 export const accList = () => ACCESSORIES.slice(BASE_ACC, BASE_ACC + accOwned()).map(a => a[0]);
 export const collectionFull = () => owned() >= SPECIES.length;
 export const later = (fn: () => void, ms: number) => { const t = window.setTimeout(fn, ms); state.timers.push(t); return t; };
+export const notePlay = (id: string) => { state.p.playCount[id] = (state.p.playCount[id] ?? 0) + 1; };
+export const noteMiss = (id: string) => { state.p.missCount[id] = (state.p.missCount[id] ?? 0) + 1; };
+let sleepTimer = 0;
+const sleep = () => {
+  screen('sleep', '<h1>💤</h1><p class="fact">Tu dino se ha dormido. Es hora de descansar.</p><button class="big wake" aria-label="Despertar">🌅</button>');
+  tap('.wake', () => nav.home());
+};
+export const armSleep = () => {
+  clearTimeout(sleepTimer);
+  if (!state.p.timeLimit) return;
+  sleepTimer = window.setTimeout(() => { if (app.className !== 'sleep') sleep(); }, state.p.timeLimit * 60000);
+};
 
 // Botón atrás del móvil: mientras no se esté en el inicio hay una entrada extra en el historial,
 // y al pulsarlo se hace lo mismo que el botón de volver de la pantalla.
@@ -46,6 +58,7 @@ export function screen(name: string, html: string) {
   app.className = name;
   app.innerHTML = html;
   app.scrollTop = 0;
+  if (name !== 'sleep') armSleep();
 }
 export const el = <T extends HTMLElement = HTMLElement>(s: string) => app.querySelector<T>(s)!;
 export const tap = (s: string, fn: (b: HTMLElement) => void) =>
@@ -55,6 +68,8 @@ export const world = () => SPECIES[state.p.hero].habitat;
 export const bubbles = '<span class="deco">' + '<u></u>'.repeat(6) + '</span>';
 export const heroSvg = (i = state.p.hero) => wear(i, state.p.acc[i]);
 export const heroHtml = () => `<div class="hero-move"><div>${heroSvg()}</div></div>`;
+
+armSleep();
 
 export function celebrate(praise: string, thanks = '') {
   if (!voice.clips.some(Boolean)) return say(`${praise} ${thanks}`.trim());

@@ -4,7 +4,7 @@ import { LEVELS, options, rnd, shuffle } from './questions';
 import { save, type CustomDino } from './store';
 import { arena, type Item } from './arena';
 import { reward } from './rewards';
-import { ROUND, app, state, nav, screen, el, tap, world, bubbles, heroHtml, later, celebrate, accOwned, extraAcc, owned } from './core';
+import { ROUND, app, state, nav, screen, el, tap, world, bubbles, heroHtml, later, celebrate, accOwned, extraAcc, owned, notePlay, noteMiss } from './core';
 
 /* ---------- Tipos y utilidades ---------- */
 interface Opt { html: string; ok: boolean; say?: string }
@@ -54,7 +54,7 @@ function runQuiz(g: Game, n = 0, firstTry = 0, prev = '') {
     if (solved) return;
     const o = r.opts[Number(b.dataset.i)];
     if (!o.ok) {
-      mistakes++;
+      mistakes++; noteMiss(g.id);
       b.classList.add('off');
       tune([260, 220]);
       say(o.say ? `${o.say}. ¡Casi! Prueba otra vez.` : '¡Casi! Prueba otra vez.');
@@ -73,7 +73,8 @@ function runQuiz(g: Game, n = 0, firstTry = 0, prev = '') {
     later(() => {
       if (n + 1 < ROUND) return runQuiz(g, n + 1, score, r.key);
       if (score >= 4) bump(g.id, max);
-      if (g.id === 'money') { state.p.coins += stars(score); save(state.p); }
+      if (g.id === 'money') { state.p.coins += stars(score); }
+      save(state.p);
       reward(stars(score), () => runQuiz(g), menu);
     }, 2400);
   };
@@ -1464,6 +1465,7 @@ const rhymes = (lvl: number): Round => {
 const launch = (id: string) => {
   const g = GAMES.find(x => x.id === id);
   if (!g) return;
+  notePlay(id);
   tune([523, 659]);
   if (g.start) g.start(); else runQuiz(g);
 };
@@ -1823,6 +1825,7 @@ export function menu() {
   tap('.back', nav.home);
   tap('.tile', b => {
     const g = GAMES[Number(b.dataset.i)];
+    notePlay(g.id);
     tune([523, 659]);
     if (g.start) g.start(); else runQuiz(g);
   });
