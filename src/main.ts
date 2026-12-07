@@ -7,7 +7,7 @@ import { showHelp } from './help';
 import { arena, type Item } from './arena';
 import { menu, GAMES } from './games';
 import { reward } from './rewards';
-import { ROUND, app, state, nav, screen, el, tap, owned, later, world, bubbles, heroSvg, heroHtml, syncVoice, celebrate } from './core';
+import { ROUND, app, state, nav, screen, el, tap, owned, later, world, bubbles, heroSvg, heroHtml, syncVoice, celebrate, accOwned, extraAcc, accList, collectionFull } from './core';
 
 // Niveles máximos de los juegos que no los declaran en GAMES
 const GL_MAX: Record<string, number> = { memory: 4, clockset: 4, sfind: 4, scount: 4, ssum: 4, ssub: 4 };
@@ -155,14 +155,19 @@ function album() {
       const has = i < owned();
       return `<li><button data-i="${i}" class="${i === state.p.hero ? 'chosen' : ''}" aria-label="${has ? s.name : 'Por descubrir'}">
         ${dino(i, !has)}<small>${has ? s.name : '?'}</small></button></li>`;
-    }).join('')}</ul>`);
+    }).join('')}</ul>
+    <h3 class="accs-title">Complementos <small>${accOwned()} / ${extraAcc()}</small></h3>
+    <ul class="accs">${accList().map(e => `<li><span class="acc-big">${e}</span></li>`).join('')}
+      ${Array.from({ length: extraAcc() - accOwned() }, () => '<li class="locked"><span class="acc-big">🔒</span></li>').join('')}</ul>`);
   tap('.back', map);
-  tap('li button', b => {
+  tap('.album li button', b => {
     const i = Number(b.dataset.i);
     if (i >= owned()) return say('Supera más rondas para descubrirlo.');
     ficha(i);
   });
-  say('¿Con quién quieres jugar?');
+  say(collectionFull() && extraAcc() > accOwned()
+    ? '¡Ya tienes todos los dinosaurios! Ahora gana complementos.'
+    : '¿Con quién quieres jugar?');
 }
 
 function ficha(i: number) {

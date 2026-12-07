@@ -1,5 +1,5 @@
 import { LEVELS } from './questions';
-import { SPECIES, wear } from './dino';
+import { SPECIES, wear, ACCESSORIES, BASE_ACC } from './dino';
 import { voice, say, cheer } from './audio';
 import { load } from './store';
 
@@ -15,6 +15,11 @@ syncVoice();
 
 // El primero (Mosasaurus) viene de regalo; cada premio trae otro
 export const owned = () => Math.min(state.p.stickers + 1, SPECIES.length);
+// Después de los animales se desbloquean los complementos extra (segunda colección)
+export const extraAcc = () => Math.max(0, ACCESSORIES.length - BASE_ACC);
+export const accOwned = () => Math.max(0, Math.min(state.p.gear, extraAcc()));
+export const accList = () => ACCESSORIES.slice(BASE_ACC, BASE_ACC + accOwned()).map(a => a[0]);
+export const collectionFull = () => owned() >= SPECIES.length;
 export const later = (fn: () => void, ms: number) => { const t = window.setTimeout(fn, ms); state.timers.push(t); return t; };
 
 // Botón atrás del móvil: mientras no se esté en el inicio hay una entrada extra en el historial,

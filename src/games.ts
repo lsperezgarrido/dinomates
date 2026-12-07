@@ -1,10 +1,10 @@
-import { SPECIES, dino, wear, ACCESSORIES } from './dino';
+import { SPECIES, dino, wear, ACCESSORIES, BASE_ACC } from './dino';
 import { say, tune, chomp, roar } from './audio';
 import { LEVELS, options, rnd, shuffle } from './questions';
 import { save } from './store';
 import { arena, type Item } from './arena';
 import { reward } from './rewards';
-import { ROUND, app, state, nav, screen, el, tap, world, bubbles, heroHtml, later, celebrate } from './core';
+import { ROUND, app, state, nav, screen, el, tap, world, bubbles, heroHtml, later, celebrate, accOwned, extraAcc } from './core';
 
 /* ---------- Tipos y utilidades ---------- */
 interface Opt { html: string; ok: boolean; say?: string }
@@ -596,7 +596,11 @@ function care() {
       const stage = el('.stage'); stage.onpointermove = clean; stage.onpointerdown = clean;
     },
     dress() {
-      tray.innerHTML = ACCESSORIES.map(a => `<button class="acc2 ${(state.p.acc[i] ?? []).includes(a[0]) ? 'on' : ''}" data-e="${a[0]}">${a[0]}</button>`).join('');
+      // Solo los complementos desbloqueados: los 6 primeros y los ganados tras la colección
+      const access = ACCESSORIES.slice(0, BASE_ACC + accOwned());
+      const left = extraAcc() - accOwned();
+      tray.innerHTML = access.map(a => `<button class="acc2 ${(state.p.acc[i] ?? []).includes(a[0]) ? 'on' : ''}" data-e="${a[0]}">${a[0]}</button>`).join('')
+        + (left > 0 ? `<p class="arrow">🔒 ${left} más al terminar la colección</p>` : '');
       say('¡Elige qué ponerle!');
       tap('.acc2', b => {
         const e = b.dataset.e!, list = state.p.acc[i] ?? [];

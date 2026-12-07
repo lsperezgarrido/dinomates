@@ -307,9 +307,13 @@ export const SPECIES: Species[] = BASE.map((b, i) => ({
 }));
 
 // Complementos que se colocan junto al ojo: [emoji, desplazamiento x, desplazamiento y]
+// Los 6 primeros existen desde el principio; el resto son el premio de la segunda colección.
 export const ACCESSORIES: [string, number, number][] = [
   ['🎩', 0, -26], ['👑', 0, -26], ['🕶️', 0, 0], ['🎀', -12, -20], ['🧢', -4, -24], ['🎓', 0, -26],
+  ['🎈', 10, -34], ['🌈', 0, -34], ['🍦', 6, -28], ['🧸', -14, -26], ['🚀', 8, -32], ['🎸', -10, -24],
+  ['🏅', -6, -30], ['🦴', 12, -22],
 ];
+export const BASE_ACC = 6;
 
 type Mode = boolean | 'shadow' | 'fossil';
 const FILTER = { shadow: 'filter:brightness(0);opacity:.85', fossil: 'filter:grayscale(1) sepia(.5) brightness(1.45) contrast(.8)' };

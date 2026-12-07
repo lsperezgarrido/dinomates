@@ -1,16 +1,31 @@
-import { SPECIES, dino } from './dino';
+import { SPECIES, dino, wear, ACCESSORIES, BASE_ACC } from './dino';
 import { say, tune, chomp, roar } from './audio';
 import { rnd, shuffle } from './questions';
 import { save } from './store';
 import { arena, type Item } from './arena';
-import { app, state, nav, screen, el, tap, owned, later, world, bubbles, heroHtml } from './core';
+import { app, state, nav, screen, el, tap, owned, later, world, bubbles, heroHtml, extraAcc, accOwned } from './core';
 
-// Premio al terminar una ronda: nace un dino y luego hay merienda
+// Premio al terminar una ronda: primero nacen animales; después, complementos
 export function reward(stars: number, again: () => void, back: () => void) {
   const before = owned();
   state.p.stickers++;
-  save(state.p);
   const fresh = owned() > before;
+  // Segunda colección: cuando ya están todos los animales, el premio es un complemento
+  const prizeAcc = !fresh && accOwned() < extraAcc() ? BASE_ACC + accOwned() : -1;
+  if (prizeAcc >= 0) state.p.gear++;
+  save(state.p);
+  if (prizeAcc >= 0) {
+    screen('win', `
+      <p class="stars">${'⭐'.repeat(stars)}</p>
+      <div class="egg-prize">${wear(state.p.hero, [ACCESSORIES[prizeAcc][0]])}</div>
+      <h2>${ACCESSORIES[prizeAcc][0]} ¡Nuevo complemento!</h2>
+      <button class="big next" aria-label="Seguir">▶</button>`);
+    tune([523, 659, 784, 1047, 784, 1047]);
+    say(`¡Un complemento nuevo! Ponlo a tu dino en Mi dino.`);
+    let gone = false;
+    tap('.next', () => { if (gone) return; gone = true; feast(again, back); });
+    return;
+  }
   const prize = fresh ? owned() - 1 : rnd(0, owned() - 1);
   const name = SPECIES[prize].name;
   screen('win', `
