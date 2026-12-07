@@ -36,7 +36,8 @@ Excava y encuentra, Rasca y cuenta, Rasca y suma y Rasca y resta también tienen
 Mi dino (juego libre) no tienen niveles.
 
 Cada ronda de 5 preguntas da un premio (un dinosaurio nuevo) y una merienda para contar de 1 en 1, 2, 5, 10 o 100.
-El primero (Mosasaurus) viene de regalo; cuando ya están los 43, el premio es uno de los que ya tiene.
+El primero (Mosasaurus) viene de regalo. Cuando ya están los 43, empieza la segunda colección: 8 complementos
+(🎈 🌈 🍦 🧸 🚀 🎸 🏅 🦴) para poner a los dinosaurios en Mi dino. Se ven en el álbum como "Complementos X / 8".
 
 Los datos de cada animal (tamaño, dieta, curiosidad) están en `src/dino.ts`; los juegos, en `src/games.ts`.
 El juego "Rugidos" se retiró porque confundía al niño: los sonidos son sintéticos y no se parecen a los reales.
