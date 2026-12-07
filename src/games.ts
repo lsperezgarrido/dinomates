@@ -4,7 +4,7 @@ import { LEVELS, options, rnd, shuffle } from './questions';
 import { save, type CustomDino } from './store';
 import { arena, type Item } from './arena';
 import { reward } from './rewards';
-import { ROUND, app, state, nav, screen, el, tap, world, bubbles, heroHtml, later, celebrate, accOwned, extraAcc } from './core';
+import { ROUND, app, state, nav, screen, el, tap, world, bubbles, heroHtml, later, celebrate, accOwned, extraAcc, owned } from './core';
 
 /* ---------- Tipos y utilidades ---------- */
 interface Opt { html: string; ok: boolean; say?: string }
@@ -73,6 +73,7 @@ function runQuiz(g: Game, n = 0, firstTry = 0, prev = '') {
     later(() => {
       if (n + 1 < ROUND) return runQuiz(g, n + 1, score, r.key);
       if (score >= 4) bump(g.id, max);
+      if (g.id === 'money') { state.p.coins += stars(score); save(state.p); }
       reward(stars(score), () => runQuiz(g), menu);
     }, 2400);
   };
@@ -1459,7 +1460,307 @@ const rhymes = (lvl: number): Round => {
       ({ html: `<span class="em">${e}</span><small>${w}</small>`, ok: w === rimW, say: w }))),
     help: box => { box.innerHTML = `<p class="arrow">🎵 ${word} → ${rimW}</p>`; },
   };
-};/* ---------- Menú ---------- */
+};/* ---------- Motivación y juego libre (tanda 4) ---------- */
+const launch = (id: string) => {
+  const g = GAMES.find(x => x.id === id);
+  if (!g) return;
+  tune([523, 659]);
+  if (g.start) g.start(); else runQuiz(g);
+};
+
+const ISLANDS: { id: string; name: string; icon: string; story: string }[] = [
+  { id: 'whois', name: 'Isla de las sombras', icon: '🌴', story: 'Un dino se escondió en la isla. Mira su sombra y descubre quién es.' },
+  { id: 'around', name: 'Isla de los números', icon: '🔢', story: 'Las olas dejan números. ¿Cuál viene después?' },
+  { id: 'shapes', name: 'Isla de las formas', icon: '🔺', story: 'Hay formas escondidas entre las palmeras. Toca la que te diga la voz.' },
+  { id: 'clock', name: 'Isla del reloj', icon: '⏰', story: 'El sol marca la hora en esta isla. ¿Qué hora es?' },
+  { id: 'chain', name: 'Isla de los rugidos', icon: '🌋', story: 'Aquí vive el rey de los mares. ¿Quién se come a quién?' },
+];
+function adventure() {
+  const p = state.p;
+  screen('adventure', `
+    <header><button class="round back" aria-label="Juegos">🎮</button><b>La aventura</b><span></span></header>
+    <div class="islands">${ISLANDS.map((it, i) => `<button class="island ${i <= p.adventure ? '' : 'locked'}" data-i="${i}">
+      <b>${i <= p.adventure ? it.icon : '🔒'}</b><small>${i <= p.adventure ? it.name : 'Isla bloqueada'}</small></button>`).join('')}</div>
+    <p class="fact">${p.adventure >= ISLANDS.length ? '¡Has recorrido todas las islas!' : 'Toca una isla para oír su historia y aceptar el reto.'}</p>`);
+  tap('.back', menu);
+  tap('.island', b => {
+    const i = Number(b.dataset.i);
+    if (i > p.adventure) return say('Termina primero la isla anterior.');
+    p.adventure = Math.max(p.adventure, i + 1); save(p);
+    say(ISLANDS[i].story);
+    later(() => launch(ISLANDS[i].id), 1600);
+  });
+}
+
+const MISSIONS: { text: string; goal: number; id: string }[] = [
+  { text: 'Termina 2 rondas', goal: 2, id: 'whois' },
+  { text: 'Termina 3 rondas', goal: 3, id: 'build' },
+  { text: 'Termina 1 ronda', goal: 1, id: 'puzzle' },
+];
+function mission() {
+  const day = new Date().toISOString().slice(0, 10);
+  let m = state.p.mission;
+  if (!m || m.day !== day) { m = { day, start: state.p.stickers, goal: 2, done: false }; state.p.mission = m; save(state.p); }
+  const def = MISSIONS[new Date().getDate() % MISSIONS.length];
+  m.goal = def.goal;
+  const progress = Math.min(Math.max(0, state.p.stickers - m.start), m.goal);
+  if (progress >= m.goal && !m.done) { m.done = true; state.p.missionStars++; save(state.p); }
+  screen('mission', `
+    <header><button class="round back" aria-label="Juegos">🎮</button><b>Misión del día</b><span></span></header>
+    <div class="mission-card"><b>🎯 ${def.text}</b>
+      <div class="mission-bar"><i style="width:${progress / m.goal * 100}%"></i></div>
+      <p>${progress} / ${m.goal}</p>
+      <p class="fact">${m.done ? '¡Misión cumplida! Tienes una pegatina 🏅' : 'Cumple la misión y gana una pegatina para tu álbum.'}</p></div>
+    <button class="big mission-play" aria-label="Jugar">▶</button>`);
+  tap('.back', menu);
+  tap('.mission-play', () => launch(def.id));
+  say(m.done ? `¡Misión cumplida! Ya tienes ${state.p.missionStars} pegatinas.` : `Misión de hoy: ${def.text}.`);
+}
+
+function museum() {
+  const g = { id: 'museum' };
+  let n = 0;
+  const round = () => {
+    const pool = ALL.slice(0, Math.max(5, owned()));
+    const ids = sample(pool, 5);
+    screen('museumhall', `
+      <header><button class="round back" aria-label="Juegos">🎮</button>
+        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🦴</i>`).join('')}</div>
+        <button class="round speak" aria-label="Repetir">🔊</button></header>
+      <div class="museum">
+        <div class="museum-rooms">${HOMES.map(h => `<div class="room" data-h="${h[0]}"><b>${h[1]}</b><small>${h[2]}</small></div>`).join('')}</div>
+        <div class="museum-tray">${ids.map((i, k) => `<button class="museum-item" data-i="${k}" data-hab="${SPECIES[i].habitat}"
+          style="left:${6 + k * 18}%;top:6px" aria-label="Dinosaurio">${dino(i)}</button>`).join('')}</div>
+      </div>`);
+    let drag: HTMLElement | null = null, offX = 0, offY = 0, placed = 0;
+    const box = el('.museum-tray');
+    tap('.back', menu);
+    tap('.speak', () => say('Arrastra cada dino a su sala: mar, tierra o cielo.'));
+    box.onpointerdown = e => {
+      const it = (e.target as HTMLElement).closest<HTMLElement>('.museum-item');
+      if (!it) return;
+      const r = it.getBoundingClientRect(), b = box.getBoundingClientRect();
+      offX = e.clientX - r.left; offY = e.clientY - r.top;
+      drag = it; it.classList.add('dragging'); it.setPointerCapture(e.pointerId);
+      void b;
+    };
+    box.onpointermove = e => {
+      if (!drag) return;
+      const b = box.getBoundingClientRect();
+      drag.style.left = (e.clientX - b.left - offX) + 'px';
+      drag.style.top = (e.clientY - b.top - offY) + 'px';
+    };
+    const finish = () => {
+      tune([523, 659, 784, 1047]); say('¡Museo listo!');
+      el('.dots').children[n].classList.add('done');
+      later(() => {
+        if (n + 1 < ROUND) return round();
+        reward(3, () => { n = 0; round(); }, menu);
+      }, 2200);
+    };
+    box.onpointerup = e => {
+      if (!drag) return;
+      const t = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
+      const room = t?.closest<HTMLElement>('.room');
+      if (room && room.dataset.h === drag.dataset.hab) {
+        const i = Number(drag.dataset.i);
+        drag.classList.remove('dragging');
+        drag.style.left = ''; drag.style.top = '';
+        room.appendChild(drag); drag = null; placed++;
+        tune([523, 660]); say(`${SPECIES[ids[i]].name} vive en ${room.querySelector('small')!.textContent}.`);
+        if (placed === ids.length) finish();
+      } else {
+        drag.classList.remove('dragging');
+        drag.style.left = ''; drag.style.top = ''; drag = null;
+        if (room) { tune([260, 220]); say('Esa sala no es. Prueba otra.'); }
+      }
+    };
+    say('Arrastra cada dino a su sala: mar, tierra o cielo.');
+  };
+  round();
+}
+
+function shop() {
+  const extra = ACCESSORIES.slice(BASE_ACC);
+  const render = () => {
+    el('.shop-list').innerHTML = extra.map((a, i) => {
+      const has = state.p.gear > i;
+      return `<div class="shop-item"><b>${a[0]}</b><button class="buy" data-i="${i}" ${has ? 'disabled' : ''}>${has ? '✔' : '🪙 3'}</button></div>`;
+    }).join('');
+    tap('.buy', b => {
+      const i = Number(b.dataset.i);
+      if (state.p.gear > i) return;
+      if (state.p.coins < 3) return say('Te faltan monedas. Juega a Monedas para ganar.');
+      state.p.coins -= 3; state.p.gear++; save(state.p);
+      tune([523, 659, 784, 1047]); say(`¡Comprado! ${extra[i][0]} es tuyo.`);
+      render();
+    });
+  };
+  screen('shop', `
+    <header><button class="round back" aria-label="Juegos">🎮</button><b>Tienda</b><b class="shop-coins">🪙 ${state.p.coins}</b></header>
+    <p class="fact">Gana monedas en el juego de Monedas y cómprale complementos a tu dino.</p>
+    <div class="shop-list"></div>`);
+  tap('.back', menu);
+  render();
+  say(`Tienes ${state.p.coins} monedas. Cada complemento cuesta tres.`);
+}
+
+function growing() {
+  const stage = state.p.stickers < 2 ? 0 : state.p.stickers < 8 ? 1 : 2;
+  const art = stage === 0 ? '<div class="grow-egg">🥚</div>' : `<div class="grow-dino s${stage}">${dino(state.p.hero)}</div>`;
+  screen('grow', `
+    <header><button class="round back" aria-label="Juegos">🎮</button><b>Tu dino crece</b><span></span></header>
+    <div class="grow-art">${art}</div>
+    <p class="grow-name">${stage === 0 ? 'Huevo' : stage === 1 ? 'Bebé' : 'Adulto'}</p>
+    <div class="mission-bar"><i style="width:${Math.min(100, state.p.stickers / 8 * 100)}%"></i></div>
+    <p class="fact">Cada ronda que terminas hace crecer a tu dino. Llevas ${state.p.stickers} rondas.</p>
+    <button class="big mission-play" aria-label="Jugar">▶</button>`);
+  tap('.back', menu);
+  tap('.mission-play', () => launch('care'));
+  say(stage === 0 ? 'Tu dino es un huevo. Termina rondas para que nazca.' : stage === 1 ? 'Tu dino ya es un bebé. Sigue jugando para que crezca.' : '¡Tu dino ya es adulto!');
+}function coloring() {
+  const colors = [['rojo', '#e53935'], ['azul', '#1e88e5'], ['amarillo', '#fdd835'], ['verde', '#43a047'], ['naranja', '#fb8c00'], ['rosa', '#f48fb1']];
+  let selected = colors[0][1];
+  screen('color', `
+    <header><button class="round back" aria-label="Juegos">🎮</button><b>Colorea</b><button class="round reset" aria-label="Borrar">🧽</button></header>
+    <div class="swatches">${colors.map(([nm, hex], i) => `<button class="swatch ${i === 0 ? 'on' : ''}" data-c="${hex}" aria-label="${nm}" style="background:${hex}"></button>`).join('')}</div>
+    <svg class="color-art" viewBox="0 0 200 150" aria-hidden="true">
+      <path class="region" d="M52 86Q20 84 6 108Q38 112 62 104z" fill="#fff" stroke="#2f4858" stroke-width="4"/>
+      <ellipse class="region" cx="90" cy="88" rx="50" ry="32" fill="#fff" stroke="#2f4858" stroke-width="4"/>
+      <rect class="region" x="68" y="104" width="16" height="38" rx="8" fill="#fff" stroke="#2f4858" stroke-width="4"/>
+      <rect class="region" x="104" y="104" width="16" height="38" rx="8" fill="#fff" stroke="#2f4858" stroke-width="4"/>
+      <circle class="region" cx="152" cy="58" r="26" fill="#fff" stroke="#2f4858" stroke-width="4"/>
+      <circle cx="158" cy="54" r="5" fill="#fff"/><circle cx="159" cy="54" r="2.5" fill="#213744"/>
+    </svg>`);
+  tap('.back', menu);
+  tap('.swatch', b => { selected = b.dataset.c!; app.querySelectorAll('.swatch').forEach(s => s.classList.remove('on')); b.classList.add('on'); tune([523, 659]); });
+  tap('.region', b => { b.setAttribute('fill', selected); tune([400 + Math.floor(Math.random() * 300)]); });
+  tap('.reset', () => { app.querySelectorAll('.region').forEach(r => r.setAttribute('fill', '#fff')); say('Empezamos otra vez.'); });
+  say('Elige un color y toca una parte del dino para pintarla.');
+}
+
+const MAZE_WALLS = [[6, 7, 8, 16, 17, 18], [7, 8, 12, 13, 17, 18], [6, 7, 8, 11, 12, 13, 16, 17, 18]];
+function maze() {
+  const g = { id: 'maze' };
+  let n = 0, first = 0;
+  const round = () => {
+    const walls = MAZE_WALLS[lvlOf(g.id, 3)];
+    let cur = 0, mistakes = 0;
+    screen('labyrinth', `
+      <header><button class="round back" aria-label="Juegos">🎮</button>
+        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+        <button class="round speak" aria-label="Repetir">🔊</button></header>
+      <div class="maze">${Array.from({ length: 25 }, (_, i) =>
+        `<i class="cell ${walls.includes(i) ? 'wall' : ''} ${i === 24 ? 'goal' : ''}">${i === 0 ? '🐊' : i === 24 ? '🥚' : ''}</i>`).join('')}</div>`);
+    const box = el('.maze');
+    const render = () => app.querySelectorAll('.cell').forEach((c, i) => {
+      c.textContent = i === cur ? '🐊' : i === 24 ? '🥚' : '';
+    });
+    const finish = () => {
+      tune([523, 659, 784, 1047]); say('¡Has llegado al huevo!');
+      el('.dots').children[n].classList.add('done');
+      if (!mistakes) first++;
+      later(() => {
+        if (n + 1 < ROUND) return round();
+        if (first >= 4) bump(g.id, 3);
+        reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+      }, 2200);
+    };
+    const move = (e: PointerEvent) => {
+      const r = box.getBoundingClientRect();
+      const c = Math.floor((e.clientX - r.left) / r.width * 5), f = Math.floor((e.clientY - r.top) / r.height * 5);
+      if (c < 0 || c > 4 || f < 0 || f > 4) return;
+      const idx = f * 5 + c, cr = Math.floor(cur / 5), cc = cur % 5;
+      if (Math.abs(f - cr) + Math.abs(c - cc) !== 1 || walls.includes(idx)) return;
+      cur = idx; render(); tune([440 + cur * 8]);
+      if (cur === 24) finish();
+    };
+    let drawing = false;
+    box.onpointerdown = e => { drawing = true; box.setPointerCapture(e.pointerId); move(e); };
+    box.onpointermove = e => { if (drawing) move(e); };
+    box.onpointerup = () => { drawing = false; };
+    tap('.back', menu);
+    tap('.speak', () => say('Arrastra el Mosasaurus por el laberinto hasta el huevo.'));
+    say('Arrastra el Mosasaurus por el laberinto hasta el huevo.');
+  };
+  round();
+}
+
+function simon() {
+  const g = { id: 'simon' };
+  const F = [392, 523, 659, 784];
+  let n = 0, seq: number[] = [], input = 0;
+  const round = () => {
+    seq = n ? [...seq, rnd(0, 3)] : [rnd(0, 3)];
+    input = 0;
+    screen('simon', `
+      <header><button class="round back" aria-label="Juegos">🎮</button>
+        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🎵</i>`).join('')}</div>
+        <button class="round speak" aria-label="Repetir">🔊</button></header>
+      <p class="prompt">👂 Escucha y repite</p>
+      <div class="simon-pads">${F.map((_, k) => `<button class="pad p${k}" data-k="${k}" aria-label="Color ${k + 1}"></button>`).join('')}</div>`);
+    let playing = true, i = 0;
+    const flash = (k: number) => {
+      const pad = app.querySelector<HTMLElement>(`.pad[data-k="${k}"]`)!;
+      pad.classList.add('on'); tune([F[k]]);
+      later(() => pad.classList.remove('on'), 400);
+    };
+    const playNext = () => {
+      if (i >= seq.length) { playing = false; say('Tu turno.'); return; }
+      flash(seq[i++]); later(playNext, 650);
+    };
+    later(playNext, 800);
+    tap('.back', menu);
+    tap('.speak', () => { i = 0; playing = true; later(playNext, 500); });
+    tap('.pad', b => {
+      if (playing) return;
+      const k = Number(b.dataset.k); flash(k);
+      if (k !== seq[input]) {
+        tune([260, 220]); say('Casi, escucha otra vez.');
+        input = 0; playing = true; i = 0; later(playNext, 800); return;
+      }
+      input++;
+      if (input === seq.length) {
+        say('¡Muy bien!'); el('.dots').children[n].classList.add('done');
+        later(() => {
+          if (n + 1 < ROUND) return round();
+          bump(g.id, 1); reward(3, () => { n = 0; seq = []; round(); }, menu);
+        }, 1400);
+      }
+    });
+    say('Escucha los colores y repite el orden.');
+  };
+  round();
+}
+
+function twoPlayers() {
+  let turn = 0, score = [0, 0], total = 0;
+  const round = () => {
+    const q = LEVELS[rnd(0, 2)].make();
+    screen('duo', `
+      <header><button class="round back" aria-label="Juegos">🎮</button><b>Dos jugadores</b><span></span></header>
+      <p class="turn">🙋 Jugador ${turn + 1} · P1 ${score[0]} — P2 ${score[1]}</p>
+      <div class="sum">${q.parts.map(p => /\d|\?/.test(p) ? `<i>${p}</i>` : `<em>${p}</em>`).join('')}</div>
+      <div class="duo-opts">${q.options.map(o => `<button class="big duo-opt" data-v="${o}">${o}</button>`).join('')}</div>`);
+    say(`Jugador ${turn + 1}. ${q.say}`);
+    tap('.back', menu);
+    tap('.duo-opt', b => {
+      if (Number(b.dataset.v) === q.answer) { score[turn]++; tune([523, 659, 784]); say('¡Bien!'); }
+      else { tune([260, 220]); say('Casi. Le toca al otro.'); }
+      turn = 1 - turn; total++;
+      if (total >= 10) {
+        const win = score[0] === score[1] ? '¡Empate!' : `¡Gana el jugador ${score[0] > score[1] ? 1 : 2}!`;
+        screen('duo', `<header><button class="round back" aria-label="Juegos">🎮</button><b>Dos jugadores</b><span></span></header>
+          <p class="turn">${win}</p><p class="fact">P1 ${score[0]} — P2 ${score[1]}</p>
+          <button class="big again" aria-label="Repetir">🔁</button>`);
+        tap('.back', menu);
+        tap('.again', () => { turn = 0; score = [0, 0]; total = 0; round(); });
+        say(win);
+      } else later(round, 1300);
+    });
+  };
+  round();
+}/* ---------- Menú ---------- */
 export const GAMES: Game[] = [
   { id: 'whois', name: '¿Quién es?', icon: '🔦', color: '#ffd45c', levels: 3, round: whois },
   { id: 'where', name: 'Casa y comida', icon: '🏡', color: '#8fd66b', levels: 3, round: where },
@@ -1504,6 +1805,15 @@ export const GAMES: Game[] = [
   { id: 'myname', name: 'Mi nombre', icon: '👶', color: '#8fd66b', start: myName },
   { id: 'claps', name: 'Palmas y sílabas', icon: '👏', color: '#c7a6ff', levels: 4, round: claps },
   { id: 'rhymes', name: 'Rimas con dibujo', icon: '🎵', color: '#ffb3c7', levels: 4, round: rhymes },
+  { id: 'adventure', name: 'Aventura de Mosasaurus', icon: '🏝️', color: '#7b78c9', start: adventure },
+  { id: 'mission', name: 'Misión del día', icon: '🎯', color: '#ffd45c', start: mission },
+  { id: 'museum', name: 'Mi museo', icon: '🏛️', color: '#e0b27a', start: museum },
+  { id: 'shop', name: 'Tienda de complementos', icon: '🛒', color: '#ff8f8f', start: shop },
+  { id: 'growing', name: 'Mi dino crece', icon: '🥚', color: '#8fd66b', start: growing },
+  { id: 'color', name: 'Colorear', icon: '🖍️', color: '#d9a6f0', start: coloring },
+  { id: 'maze', name: 'Laberintos', icon: '🌀', color: '#79b8ff', levels: 3, start: maze },
+  { id: 'simon', name: 'Memoria de colores', icon: '🎵', color: '#6fd3e8', start: simon },
+  { id: 'duo', name: 'Dos jugadores', icon: '🙋', color: '#c7a6ff', start: twoPlayers },
 ];
 
 export function menu() {

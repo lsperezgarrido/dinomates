@@ -27,13 +27,14 @@ se copia y restaura el progreso, se desbloquean todos los niveles y se puede bor
 - `src/style.css`: todos los estilos
 
 ## Juegos (botón 🎮 de la pantalla de inicio)
-43 juegos: ¿Quién es?, Casa y comida, Parejas, Tamaños, Mayor o menor, Antes y después, Pares e impares,
+52 juegos: ¿Quién es?, Casa y comida, Parejas, Tamaños, Mayor o menor, Antes y después, Pares e impares,
 Dobles y mitades, Patrones, Reloj, Pon la hora, Monedas, Letras, Colores y emociones, Formas, Empieza igual,
 Fósiles, Excava y encuentra, Rasca y cuenta, Rasca y suma, Rasca y resta, Mi dino, Construye el número,
 Cuenta atrás del volcán, Saltos por las piedras, Adivina mi número, Partes iguales, Calendario, Horas que pasan,
 Simetría de dino, Gráficos de dinos, Rompecabezas, Arma el esqueleto, Incubadora, Línea del tiempo,
 ¿Cuántos caben?, Cadena alimentaria, Mapa de dinosaurios, Crea tu dino, Trazar con el dedo, Mi nombre,
-Palmas y sílabas y Rimas con dibujo.
+Palmas y sílabas, Rimas con dibujo, Aventura de Mosasaurus, Misión del día, Mi museo, Tienda de complementos,
+Mi dino crece, Colorear, Laberintos, Memoria de colores y Dos jugadores.
 
 Los juegos de preguntas tienen 3 o 4 niveles que suben solos al acertar 4 de 5 a la primera. Parejas, Pon la hora,
 Adivina mi número, Excava y encuentra, Rasca y cuenta, Rasca y suma y Rasca y resta también tienen niveles internos.

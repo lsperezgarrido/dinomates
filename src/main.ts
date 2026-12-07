@@ -157,6 +157,7 @@ function album() {
       return `<li><button data-i="${i}" class="${i === state.p.hero ? 'chosen' : ''}" aria-label="${has ? s.name : 'Por descubrir'}">
         ${dino(i, !has)}<small>${has ? s.name : '?'}</small></button></li>`;
     }).join('')}${state.p.custom ? `<li><button class="chosen" data-custom aria-label="${esc(state.p.custom.name)}">${customSvg(state.p.custom)}<small>${esc(state.p.custom.name)}</small></button></li>` : ''}</ul>
+    <p class="fact">🏅 ${state.p.missionStars} misiones · 🪙 ${state.p.coins} monedas</p>
     <h3 class="accs-title">Complementos <small>${accOwned()} / ${extraAcc()}</small></h3>
     <ul class="accs">${accList().map(e => `<li><span class="acc-big">${e}</span></li>`).join('')}
       ${Array.from({ length: extraAcc() - accOwned() }, () => '<li class="locked"><span class="acc-big">🔒</span></li>').join('')}</ul>`);

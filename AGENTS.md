@@ -97,4 +97,6 @@ dos veces (el service worker se activa en la segunda).
   cadena alimentaria, mapa y crea tu dino (se guarda en el álbum).
 - Tercera tanda ya añadida: trazar números y letras con el dedo, reconocer y trazar su nombre, palmas y sílabas,
   y rimas con dibujo. El nombre del niño se escribe en la zona de padres.
+- Cuarta tanda ya añadida: aventura de islas, misión del día, museo, tienda con monedas, dino que crece,
+  colorear, laberintos, memoria de colores y modo dos jugadores.
 - Ideas pendientes: subitizar cantidades (dados), emociones con contexto y un juego de espacio (arriba/abajo, dentro/fuera).

@@ -212,6 +212,42 @@ header .mini{display:inline-block;width:52px;height:40px;vertical-align:middle}
 .glyph{font-size:96px;font-weight:900;text-align:center;color:#e8662c;flex:none;line-height:1}
 .name-opts{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;width:100%;flex:none}
 .name-opt{min-width:96px;min-height:72px;font-size:24px;padding:0 14px;background:#fff;border-radius:22px;box-shadow:0 5px #0002}
+/* ---- Motivación y juego libre ---- */
+.islands{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.island{min-height:110px;border-radius:24px;background:#fffd;box-shadow:0 5px #0002;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.island b{font-size:44px}.island small{font-size:14px;font-weight:800;padding:0 6px;text-align:center}
+.island.locked{opacity:.5}
+.mission-card{width:100%;background:#fffc;border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.mission-bar{width:100%;height:18px;background:#e6f5ff;border-radius:10px;overflow:hidden}
+.mission-bar i{display:block;height:100%;background:#7ee08a;border-radius:10px}
+.mission-play{background:#ff8a4c;color:#fff}
+.museum{width:100%;display:flex;flex-direction:column;gap:10px;flex:1}
+.museum-rooms{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.room{min-height:90px;border:4px dashed #6a8fa5;border-radius:20px;background:#fff9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.room b{font-size:34px}.room small{font-size:12px;font-weight:800}
+.museum-tray{position:relative;height:96px;border-radius:20px;background:#fffc;flex:none}
+.museum-item{position:absolute;width:64px;height:48px;background:none;touch-action:none;z-index:2}
+.museum-item.dragging{z-index:5;transform:scale(1.15)}
+.room .museum-item{position:static;width:52px;height:40px}
+.shop-list{width:100%;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shop-item{display:flex;align-items:center;justify-content:space-around;background:#fffd;border-radius:18px;padding:8px;min-height:76px}
+.shop-item b{font-size:34px}.buy{min-width:70px;min-height:56px;border-radius:16px;background:#ffd45c;font-weight:900}
+.grow-art{width:100%;display:grid;place-items:center;flex:1}
+.grow-egg{font-size:120px}.grow-dino{width:min(70%,260px);aspect-ratio:4/3}.grow-dino.s1{width:min(50%,180px)}
+.grow-name{font-size:30px;font-weight:900}
+.swatches{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;width:100%}
+.swatch{width:56px;height:56px;border-radius:50%;border:5px solid #fff;box-shadow:0 3px #0002}
+.swatch.on{outline:4px solid #2f4858}
+.color-art{width:min(86%,320px);aspect-ratio:4/3;flex:none}
+.maze{width:min(90%,330px);aspect-ratio:1;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);gap:3px;touch-action:none;flex:none}
+.cell{display:grid;place-items:center;background:#fffc;border-radius:10px;font-size:26px}
+.cell.wall{background:#a9774a}.cell.goal{background:#fff7c7}
+.simon-pads{display:grid;grid-template-columns:1fr 1fr;gap:14px;width:min(80%,300px);aspect-ratio:1}
+.pad{border-radius:24px;box-shadow:0 5px #0002;filter:brightness(.75)}
+.pad.on{filter:brightness(1.4);transform:scale(1.05)}
+.p0{background:#e53935}.p1{background:#1e88e5}.p2{background:#43a047}.p3{background:#fdd835}
+.turn{font-size:20px;font-weight:900;text-align:center;width:100%}
+.duo-opts{display:flex;gap:12px;justify-content:center;width:100%;flex-wrap:wrap}
 .accs-title{width:100%;flex:none;margin-top:8px;font-size:20px}
 .accs-title small{font-weight:700;opacity:.6}
 .accs{list-style:none;display:flex;flex-wrap:wrap;gap:10px;width:100%;justify-content:center;flex:none;padding-bottom:16px}
