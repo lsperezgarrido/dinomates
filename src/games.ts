@@ -1,10 +1,10 @@
-import { SPECIES, dino, wear, ACCESSORIES, BASE_ACC } from './dino';
+import { SPECIES, dino, wear, ACCESSORIES, BASE_ACC, customSvg } from './dino';
 import { say, tune, chomp, roar } from './audio';
 import { LEVELS, options, rnd, shuffle } from './questions';
 import { save, newDinoId, type CustomDino } from './store';
 import { arena, type Item } from './arena';
 import { reward } from './rewards';
-import { ROUND, app, state, nav, screen, el, tap, world, bubbles, heroHtml, later, celebrate, accOwned, extraAcc, owned, notePlay, noteMiss } from './core';
+import { ROUND, app, state, nav, screen, el, tap, world, bubbles, heroHtml, later, celebrate, accOwned, extraAcc, owned, notePlay, noteMiss, heroIndex, heroMeat, heroSvg } from './core';
 
 /* ---------- Tipos y utilidades ---------- */
 interface Opt { html: string; ok: boolean; say?: string }
@@ -543,8 +543,8 @@ function fossils() {
 
 /* ---------- Mi dino: comer, bañarse y vestirse ---------- */
 function care() {
-  const i = state.p.hero, sp = SPECIES[i];
-  const food = sp.habitat === 'sea' ? '🐟' : sp.meat ? '🍖' : '🌿';
+  const i = heroIndex(), sp = SPECIES[state.p.hero];
+  const food = world() === 'sea' ? '🐟' : heroMeat() ? '🍖' : '🌿';
   screen('care', `
     <header><button class="round back" aria-label="Juegos">🎮</button><b class="hearts">🤍🤍🤍🤍🤍</b><span></span></header>
     <div class="arena stage ${world()}">${bubbles}<div class="pet"></div></div>
@@ -552,7 +552,7 @@ function care() {
     <div class="tray"></div>`);
   tap('.back', menu);
   const pet = el('.pet'), tray = el('.tray');
-  const draw = () => { pet.innerHTML = wear(i, state.p.acc[i]); };
+  const draw = () => { pet.innerHTML = i < 0 ? heroSvg() : wear(i, state.p.acc[i]); };
   draw();
   let hearts = 0, dirtCount = 0, bathTimer = 0, full = false;
   const clearBath = () => {
@@ -1257,63 +1257,6 @@ const mapGame = (lvl: number): Round => {
   };
 };
 
-export const customSvg = (c: CustomDino) => {
-  const col = c.color || '#5a9e48';
-  const heads: [string, number, number][] = [
-    [`<circle cx="152" cy="54" r="26" fill="${col}"/>`, 168, 48],
-    [`<path d="M130 70Q146 32 178 34L196 56Q186 76 152 76z" fill="${col}"/>`, 176, 50],
-    [`<ellipse cx="158" cy="52" rx="38" ry="20" fill="${col}"/><path d="M188 52l10 6-10 4z" fill="${col}"/>`, 174, 48],
-    [`<circle cx="152" cy="54" r="25" fill="${col}"/><path d="M140 34l6-18 10 16zM160 32l8-18 8 18z" fill="#fff1cf"/>`, 168, 50],
-    [`<path d="M128 66Q140 28 168 32Q192 36 190 58Q184 76 152 76Q134 74 128 66z" fill="${col}"/><path d="M136 34l-4-16 12 10zM154 30l2-16 10 14z" fill="${col}"/>`, 172, 50],
-    [`<ellipse cx="150" cy="56" rx="26" ry="22" fill="${col}"/><path d="M172 54l24 8-24 8z" fill="#f4c242"/>`, 160, 50],
-  ];
-  const bodies = [
-    `<ellipse cx="90" cy="88" rx="52" ry="32" fill="${col}"/>`,
-    `<ellipse cx="90" cy="88" rx="38" ry="40" fill="${col}"/>`,
-    `<path d="M40 88Q70 50 130 58Q160 64 156 104Q120 126 60 112z" fill="${col}"/>`,
-    `<circle cx="92" cy="88" r="38" fill="${col}"/>`,
-    `<ellipse cx="90" cy="90" rx="50" ry="24" fill="${col}"/>`,
-    `<path d="M38 92Q40 54 90 50Q140 46 150 88Q146 118 96 116Q50 116 38 92z" fill="${col}"/>`,
-  ];
-  const tails = [
-    `<path d="M52 86Q20 84 6 108Q38 112 62 104z" fill="${col}"/>`,
-    `<path d="M54 88Q22 70 4 52Q26 96 62 106z" fill="${col}"/>`,
-    `<path d="M54 90Q28 96 8 128Q42 118 66 104z" fill="${col}"/>`,
-    `<path d="M54 88Q22 70 4 52Q26 96 62 106z" fill="${col}"/><path d="M22 66l-14-14 12 2zM34 58l-8-18 12 8z" fill="${col}"/>`,
-    `<path d="M54 90Q24 98 8 122" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"/><circle cx="8" cy="124" r="13" fill="${col}"/>`,
-    `<path d="M58 88Q34 92 14 116L10 128 24 124 30 134 38 118Q48 104 66 102z" fill="${col}"/>`,
-  ];
-  const [headArt, ex, ey] = heads[(c.head ?? 0) % heads.length];
-  const bodyArt = bodies[(c.body ?? 0) % bodies.length];
-  const tailArt = tails[(c.tail ?? 0) % tails.length];
-  const legs = `<rect x="68" y="104" width="16" height="38" rx="8" fill="${col}"/><rect x="104" y="104" width="16" height="38" rx="8" fill="${col}"/>`;
-  const patterns = [
-    '',
-    `<circle cx="72" cy="82" r="5" fill="rgba(0,0,0,.18)"/><circle cx="92" cy="96" r="6" fill="rgba(0,0,0,.18)"/><circle cx="112" cy="80" r="4" fill="rgba(0,0,0,.18)"/>`,
-    `<path d="M62 70v30M78 64v38M94 62v40M110 68v30" stroke="rgba(0,0,0,.18)" stroke-width="5" stroke-linecap="round"/>`,
-    `<ellipse cx="92" cy="99" rx="30" ry="14" fill="rgba(255,255,255,.4)"/>`,
-  ];
-  const pattern = patterns[(c.pattern ?? 0) % patterns.length];
-  const extra = (c.extra ?? 0) % 5;
-  const wings = extra === 2
-    ? `<path d="M70 72Q36 36 8 46Q30 76 62 88z" fill="rgba(255,255,255,.55)"/><path d="M112 72Q146 36 176 46Q154 76 120 88z" fill="rgba(255,255,255,.55)"/>`
-    : '';
-  const front = extra === 1
-    ? `<path d="M${ex - 18} ${ey - 24}l4-14 10 10zM${ex + 8} ${ey - 26}l10-12 4 16z" fill="#fff1cf"/>`
-    : extra === 3
-      ? `<path d="M58 66l8-18 8 18zM78 58l8-20 8 20zM98 56l8-20 8 20z" fill="rgba(0,0,0,.25)"/>`
-      : extra === 4
-        ? `<path d="M${ex - 16} ${ey - 30}l4-12 8 8 8-14 8 14 8-8 4 12z" fill="#ffd23f"/>`
-        : '';
-  const eyeMode = (c.eyes ?? 0) % 3;
-  const eyeArt = eyeMode === 1
-    ? `<path d="M${ex - 7} ${ey + 1}q7-8 14 0" fill="none" stroke="#213744" stroke-width="3" stroke-linecap="round"/>`
-    : eyeMode === 2
-      ? `<circle cx="${ex}" cy="${ey}" r="9" fill="#fff"/><circle cx="${ex + 2}" cy="${ey + 1}" r="5" fill="#213744"/><circle cx="${ex + 4}" cy="${ey - 2}" r="1.5" fill="#fff"/>`
-      : `<circle cx="${ex}" cy="${ey}" r="6" fill="#fff"/><circle cx="${ex + 1.5}" cy="${ey + .5}" r="3.5" fill="#213744"/><circle cx="${ex + 3}" cy="${ey - 1}" r="1.2" fill="#fff"/>`;
-  return `<svg viewBox="0 0 200 150" aria-hidden="true">${tailArt}${wings}${bodyArt}${pattern}${legs}${headArt}${front}${eyeArt}</svg>`;
-};
-
 const CUSTOM_COLORS: [string, string][] = [
   ['verde', '#5a9e48'], ['azul', '#2f86bd'], ['naranja', '#e8662c'], ['rosa', '#d9709a'], ['morado', '#7b78c9'],
   ['rojo', '#d64545'], ['amarillo', '#e0b52e'], ['turquesa', '#2fa8a0'], ['marrón', '#8a6a45'], ['gris', '#7a8a99'],
@@ -1754,7 +1697,7 @@ function shop() {
 
 function growing() {
   const stage = state.p.stickers < 2 ? 0 : state.p.stickers < 8 ? 1 : 2;
-  const art = stage === 0 ? '<div class="grow-egg">🥚</div>' : `<div class="grow-dino s${stage}">${dino(state.p.hero)}</div>`;
+  const art = stage === 0 ? '<div class="grow-egg">🥚</div>' : `<div class="grow-dino s${stage}">${heroSvg()}</div>`;
   screen('grow', `
     <header><button class="round back" aria-label="Juegos">🎮</button><b>Tu dino crece</b><span></span></header>
     <div class="grow-art">${art}</div>

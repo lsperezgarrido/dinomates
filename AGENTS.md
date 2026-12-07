@@ -36,7 +36,7 @@ en un móvil Android**. Todo el texto de la interfaz y de la voz está en **espa
 - **Botones grandes** (mínimo ~60 px) y manejo táctil; nada de teclado.
 - **Sin anuncios, enlaces externos ni compras.** Todo funciona sin conexión.
 - Cada ronda terminada da un premio y una merienda. Mientras queden animales, el premio es uno nuevo
-  (`state.p.stickers++` en `rewards.ts`); el primero (Mosasaurus) viene de regalo y hay 43 en total. Con la colección
+  (`state.p.stickers++` en `rewards.ts`); el primero (Mosasaurus) viene de regalo y hay 100 en total. Con la colección
   completa, el premio pasa a ser uno de los 8 complementos extra (`state.p.gear++`): segunda colección para que el
   premio no se agote.
 - Los juegos suben de nivel solos: `state.p.gl[id]` sube cuando acierta 4 de 5 a la primera. Los padres pueden
@@ -50,7 +50,7 @@ El ojo se usa para colocar los complementos. Opcional: `OMNI` (dieta variada, no
 `WING` (medida con alas abiertas, no entra en "cuántos caben"). Añadir también una fila en `ROARS` de `audio.ts`
 **en la misma posición**: `roar(i)` usa el índice del animal, así que insertar uno en medio desplaza todos los
 rugidos posteriores. Dibujar mirando a la **derecha** en un `viewBox` de 200×150 y revisar el resultado renderizado,
-no solo el código. Los tamaños son enteros y aproximados. El total actual es de 43 animales, y `BASE` + `EXTRA` y
+no solo el código. Los tamaños son enteros y aproximados. El total actual es de 100 animales, y `BASE` + `EXTRA` y
 `META` deben seguir teniendo la misma longitud.
 
 **Un juego con burbujas** (`games.ts`): escribir `(lvl) => Round` y añadirlo a `GAMES` con `levels`. `Round` lleva
@@ -82,6 +82,9 @@ desbloqueados (empieza en 1), así que subir el total no rompe partidas antiguas
 - **Memoria de colores:** cada color debe decirse en voz alta además de iluminarse; solo iluminar es confuso.
 - **Rimas:** las opciones van solo con dibujo, sin texto, y la voz enumera las opciones antes de elegir.
 - **Mi nombre:** si `childName` está vacío, pedir el nombre en la propia pantalla antes de empezar; no usar "Dino".
+- **Héroe personalizado:** `state.p.heroCustom` guarda el id del dino creado con el que se juega; `heroSvg()`,
+  `heroName()`, `heroMeat()` y `heroIndex()` de `core.ts` resuelven ambos casos (especie o creado, con índice -1).
+  Elegir una especie en el álbum pone `heroCustom = null`.
 - **Botón de ayuda:** todos los 💡 usan `.hint hint2`, viven fuera de `.arena` y se alinean a la derecha. No volver
   a meterlos dentro del arena ni crear variantes nuevas.
 - **Rompecabezas:** el arte se recorta a su `getBBox` y el grid usa `--rows` con proporción dinámica; así las piezas

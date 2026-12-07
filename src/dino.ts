@@ -1,3 +1,5 @@
+import type { CustomDino } from './store';
+
 // Animales prehistóricos dibujados en SVG, todos mirando a la derecha
 export type Habitat = 'sea' | 'land' | 'sky';
 export interface Species {
@@ -252,6 +254,205 @@ const EXTRA: Base[] = [
     line('M70 78l6-10M84 72l6-10M98 70l6-10M112 70l6-10', '#4d6a2e', 6) + leg(78, 100, 24, '#4d6a2e', 14) + leg(112, 100, 24, '#4d6a2e', 14) +
     dot(184, 82, '#4d6a2e', 6) + teeth(158, 98, 6) + eye(138, 78) },
 ];
+
+// ---- Tercera tanda: hasta 100 animales ----
+const quad = (c: string, d: string, head: string, deco = '') =>
+  TRI_TAIL(c) + leg(54, 100, 38, d, 20) + leg(114, 100, 38, d, 20) + body(88, 92, 48, 32, c) +
+  leg(72, 104, 36, c, 18) + leg(100, 104, 36, c, 18) + head + deco;
+const quadHead = (c: string, d: string, eyeX = 155, eyeY = 76, extra = '') =>
+  body(138, 68, 25, 38, d) + path('M136 66Q150 50 168 66L190 92Q184 106 168 100L140 96z', c) +
+  extra + eye(eyeX, eyeY);
+const seaBody = (c: string, d: string, head: string, deco = '') =>
+  path('M50 90Q28 88 8 70Q20 104 56 110z', d) + path('M70 108Q60 134 34 140Q46 120 52 102z', d) +
+  path('M114 108Q120 136 100 146Q98 124 94 108z', d) + body(86, 96, 44, 25, c) + head +
+  body(86, 108, 30, 9, '#d7f4ec') + deco;
+const seaHead = (c: string, eyeX = 168, eyeY = 26, extra = '') =>
+  path('M110 82Q138 74 138 44Q138 16 164 16Q190 16 192 32Q188 42 162 40Q164 98 122 114z', c) +
+  extra + eye(eyeX, eyeY);
+const flyBody = (c: string, d: string, head: string, deco = '') =>
+  path('M88 80Q60 20 6 18Q36 40 30 62Q52 60 54 82Q72 78 86 98z', d) +
+  path('M112 80Q126 36 172 6Q160 34 172 48Q150 54 154 74Q134 72 122 96z', d) +
+  body(100, 90, 28, 17, c) + line('M86 102l-8 24M100 106l-2 22', d, 5) + head + deco;
+const flyHead = (c: string, eyeX = 148, eyeY = 66, extra = '') =>
+  path('M118 84Q126 62 144 60L112 36L154 54Q162 56 164 64L198 82L156 80Q142 90 122 96z', c) + extra + eye(eyeX, eyeY);
+const fin = (c: string) => path('M96 58L114 14L134 54z', c);
+const spikes = (c: string) => path('M52 80l-4-18 16 8zM74 66l4-20 12 18zM104 63l12-18 4 22z', c);
+
+const MORE: Base[] = [
+  { name: 'Ceratosaurio', habitat: 'land', meat: true, art: biped('#a86a4a', '#8a5238',
+    'M96 66Q104 34 126 28L184 32Q196 42 188 58L142 60L182 66Q180 78 158 78L126 74L118 96z',
+    path('M132 30l-4-16 14 12z', '#f2c14e') + line('M116 80l16 6 6-4', '#8a5238', 6) + teeth(148, 59, 5) + eye(142, 40)) },
+  { name: 'Utahraptor', habitat: 'land', meat: true, art: biped('#8a6a3a', '#6a4e26',
+    'M100 66Q108 34 128 28L178 34Q192 44 184 58L142 60L176 66Q174 78 156 78L126 74L116 96z',
+    line('M96 94l-10 20 16 22', '#6a4e26', 10) + line('M102 136l8-10', '#fff1cf', 4) + line('M62 68l8 16M80 62l6 18', '#4a3416', 5) + teeth(148, 59, 4) + eye(142, 40)) },
+  { name: 'Microraptor', habitat: 'land', meat: true, art: biped('#4a4a6a', '#343450',
+    'M110 64Q120 38 138 34L170 40Q182 48 176 58Q170 64 156 64L136 64Q128 70 124 90z',
+    path('M96 70Q70 48 44 54Q62 76 90 84z', '#6a6a9a') + path('M96 88Q70 96 52 114Q78 108 98 100z', '#6a6a9a') +
+    line('M120 88l12 10 6-4', '#343450', 5) + teeth(150, 58, 3) + eye(146, 46)) },
+  { name: 'Plateosaurio', habitat: 'land', meat: false, art: quad('#9aa85a', '#7a8a3e',
+    quadHead('#9aa85a', '#7a8a3e', 158, 74, line('M176 64h12', '#213744', 3)), body(60, 120, 12, 8, '#7a8a3e')) },
+  { name: 'Massospondylus', habitat: 'land', meat: false, art: quad('#7aa86a', '#5a8a4a',
+    quadHead('#7aa86a', '#5a8a4a', 158, 74, path('M170 96l16 2-12 8z', '#fff1cf')), line('M40 96h14', '#5a8a4a', 6)) },
+  { name: 'Coelophysis', habitat: 'land', meat: true, art: biped('#d08a5a', '#b06e42',
+    'M104 70Q112 38 132 32L176 38Q190 48 182 60L142 62L172 68Q170 78 154 78L128 74L120 94z',
+    line('M64 68l8 16M82 62l6 18M100 60l4 16', '#8a5230', 4) + teeth(150, 60, 4) + eye(144, 42)) },
+  { name: 'Herrerasaurio', habitat: 'land', meat: true, art: biped('#b87a4a', '#96603a',
+    'M98 68Q106 38 128 32L180 38Q194 48 186 60L144 62L178 68Q176 80 156 80L128 76L120 96z',
+    path('M126 32l6-12 8 10z', '#7a4a28') + teeth(150, 61, 5) + eye(144, 42)) },
+  { name: 'Eoraptor', habitat: 'land', meat: true, art: biped('#c9a14a', '#a88230',
+    'M108 68Q118 40 136 36L172 42Q184 50 178 60Q172 66 154 64L138 66Q130 72 126 90z',
+    line('M120 86l12 10 6-4', '#a88230', 5) + teeth(152, 60, 3) + eye(148, 48)) },
+  { name: 'Sauropelta', habitat: 'land', meat: false, art: quad('#8a9a5a', '#6a7a3e',
+    quadHead('#8a9a5a', '#6a7a3e', 158, 76, line('M174 96h10', '#213744', 3)),
+    path('M60 80l-4-16 14 8zM80 68l2-18 12 16zM100 66l12-16 4 20z', '#fff1cf') + path('M42 100l-12 8 14 4z', '#fff1cf')) },
+  { name: 'Edmontonia', habitat: 'land', meat: false, art: quad('#9a7a5a', '#7a5c3e',
+    quadHead('#9a7a5a', '#7a5c3e', 158, 76, line('M174 96h10', '#213744', 3)),
+    path('M50 74l-8-14 16 4zM70 66l0-18 12 14zM90 64l10-18 6 18z', '#fff1cf')) },
+  { name: 'Nodosaurio', habitat: 'land', meat: false, art: quad('#a88a5a', '#8a6c3e',
+    quadHead('#a88a5a', '#8a6c3e', 158, 76, line('M174 96h10', '#213744', 3)),
+    dot(70, 84, '#6a4c26') + dot(92, 80, '#6a4c26') + dot(108, 92, '#6a4c26') + dot(82, 100, '#6a4c26')) },
+  { name: 'Camptosaurio', habitat: 'land', meat: false, art: quad('#b0a060', '#8e8042',
+    quadHead('#b0a060', '#8e8042', 158, 76, path('M170 94l18 2-14 8z', '#fff1cf')), '') },
+  { name: 'Ouranosaurio', habitat: 'land', meat: false, art:
+    path('M44 90Q50 20 90 24Q130 28 134 88z', '#e08a4a') + quad('#8aa85a', '#6a8a3e',
+      quadHead('#8aa85a', '#6a8a3e', 158, 76, line('M176 64h12', '#213744', 3)),
+      line('M62 72l-4-30M82 70l0-36M102 70l6-32', '#c0703a', 3)) },
+  { name: 'Muttaburrasaurio', habitat: 'land', meat: false, art: quad('#7ab0a8', '#5a8e86',
+    quadHead('#7ab0a8', '#5a8e86', 158, 76, body(176, 66, 12, 9, '#d06a5a') + path('M180 92l16 0-12 8z', '#fff1cf'))) },
+  { name: 'Coritosaurio', habitat: 'land', meat: false, art: quad('#8a9ad0', '#6a7ab0',
+    quadHead('#8a9ad0', '#6a7ab0', 158, 76, path('M158 34Q150 12 168 8Q182 14 176 36z', '#d06a8a') + line('M178 66h12', '#213744', 3))) },
+  { name: 'Maiasaura', habitat: 'land', meat: false, art: quad('#b09a6a', '#8e7a4a',
+    quadHead('#b09a6a', '#8e7a4a', 158, 76, path('M160 36Q154 16 170 14Q180 22 174 38z', '#7a5c3e') + path('M178 92l16 0-12 8z', '#fff1cf'))) },
+  { name: 'Ornithomimus', habitat: 'land', meat: false, art: biped('#c9b08a', '#a8926a',
+    'M112 66Q126 36 140 26L174 34Q186 40 180 52Q172 58 156 56L138 60Q128 68 122 84z',
+    line('M92 92l-6 24-8 22M108 92l6 24-4 22', '#a8926a', 12) + line('M78 138h-14M110 138h16', '#8e7a4a', 5) + eye(154, 36)) },
+  { name: 'Deinocheirus', habitat: 'land', meat: false, art:
+    path('M46 88Q52 30 90 34Q128 38 132 86z', '#7a6a9a') + biped('#9a8aba', '#7a6a9a',
+      'M112 70Q126 44 138 38L172 44Q184 50 178 60Q170 66 156 64L136 66Q128 72 122 90z',
+      line('M120 84l10 12 8-4', '#7a6a9a', 7) + path('M126 96l22 0-16 12z', '#fff1cf') + eye(152, 48)) },
+  { name: 'Citipati', habitat: 'land', meat: false, art: biped('#c07a5a', '#9a5c42',
+    'M110 66Q122 38 138 34L174 40Q186 48 180 58Q172 64 156 62L138 64Q130 70 124 90z',
+    path('M136 38Q146 10 168 22Q164 34 154 40z', '#e0b52e') + eye(150, 50)) },
+  { name: 'Gigantoraptor', habitat: 'land', meat: false, art: biped('#a08a5a', '#7e6a3e',
+    'M104 66Q116 34 136 28L180 36Q194 46 186 58Q178 66 158 62L140 64Q132 72 124 94z',
+    path('M128 34Q140 4 168 16Q166 30 152 36z', '#d06a5a') + line('M120 84l14 10 8-4', '#7e6a3e', 7) + eye(150, 48)) },
+  { name: 'Yutiranus', habitat: 'land', meat: true, art: biped('#6a5a5a', '#4e4242',
+    'M98 64Q106 32 128 26L184 30Q196 40 188 56L142 58L180 64Q178 76 158 76L128 72L120 94z',
+    path('M124 28l6-14 8 12zM140 26l8-14 6 14z', '#3e3434') + line('M92 76q10 8 0 16M110 72q10 8 0 16', '#3e3434', 3) + teeth(148, 57, 5) + eye(142, 38)) },
+  { name: 'Sinosauropterix', habitat: 'land', meat: true, art: biped('#c98a4a', '#a86c36',
+    'M108 66Q118 38 134 34L168 40Q180 48 174 58Q168 64 154 62L136 64Q128 70 124 88z',
+    line('M60 72q14 10 2 20M78 66q14 10 2 20M96 64q14 10 2 20', '#e0b06a', 4) + teeth(150, 58, 3) + eye(146, 46)) },
+  { name: 'Suchomimus', habitat: 'land', meat: true, art: biped('#6a9a8a', '#4e7a6a',
+    'M104 68Q112 44 132 42L198 56Q200 66 188 66L148 62Q136 72 124 78L116 98z',
+    path('M128 44l8-14 8 12z', '#d65a4a') + line('M116 84l14 10 8-4', '#4e7a6a', 6) + teeth(160, 63, 5) + eye(140, 52)) },
+  { name: 'Irritator', habitat: 'land', meat: true, art: biped('#7a8a9a', '#5a6a7a',
+    'M104 68Q114 46 134 44L196 58Q198 68 186 68L148 64Q136 74 124 80L116 98z',
+    path('M130 46l8-14 8 12z', '#e0b52e') + teeth(158, 65, 5) + eye(142, 54)) },
+  { name: 'Carcharodontosaurio', habitat: 'land', meat: true, art: biped('#8a7a6a', '#6a5a4a',
+    'M96 64Q104 30 128 24L188 30Q200 40 192 56L142 58L184 64Q182 78 158 78L128 74L118 96z',
+    line('M58 64l6 18M76 58l5 20M94 56l4 18', '#4a3c30', 5) + teeth(150, 57, 6) + eye(142, 36)) },
+  { name: 'Mapusaurio', habitat: 'land', meat: true, art: biped('#b07a5a', '#8e5c3e',
+    'M98 64Q106 32 128 26L184 32Q196 42 188 58L142 60L180 66Q178 78 158 78L128 74L120 96z',
+    line('M60 66l6 16M78 60l5 18M96 58l4 16', '#7a4a2e', 5) + teeth(148, 59, 5) + eye(142, 38)) },
+  { name: 'Acrocanthosaurio', habitat: 'land', meat: true, art: biped('#9a8a4a', '#7a6a30',
+    'M98 64Q106 32 128 26L184 32Q196 42 188 58L142 60L180 66Q178 78 158 78L128 74L120 96z',
+    path('M60 70Q80 40 100 46Q84 60 78 84z', '#6a5a20') + teeth(148, 59, 5) + eye(142, 38)) },
+  { name: 'Majungasaurio', habitat: 'land', meat: true, art: biped('#b05a4a', '#8e4236',
+    'M104 66Q112 36 132 30L176 36Q190 44 184 56Q176 64 156 60L136 64Q128 70 122 90z',
+    path('M140 32l4-12 8 10zM154 30l8-10 4 14z', '#7a2e24') + teeth(150, 58, 4) + eye(146, 44)) },
+  { name: 'Abelisaurio', habitat: 'land', meat: true, art: biped('#8a5a6a', '#6a3e4e',
+    'M104 66Q112 38 132 32L178 38Q192 46 186 58Q178 66 158 62L138 66Q130 72 124 92z',
+    path('M140 34l4-12 8 10z', '#5a2e3e') + teeth(152, 60, 4) + eye(146, 46)) },
+  { name: 'Rajasaurio', habitat: 'land', meat: true, art: biped('#a08a5a', '#7e6a3e',
+    'M104 66Q112 38 132 32L178 38Q192 46 186 58Q178 66 158 62L138 66Q130 72 124 92z',
+    path('M142 34l6-16 8 14z', '#d0a03a') + teeth(152, 60, 4) + eye(146, 46)) },
+  { name: 'Elafrosaurio', habitat: 'land', meat: true, art: biped('#c9b06a', '#a8904a',
+    'M112 66Q124 38 140 34L176 40Q188 48 182 58Q174 64 156 62L138 64Q130 70 124 88z',
+    line('M94 92l-6 22-6 22M108 92l6 22-4 22', '#a8904a', 10) + eye(152, 46)) },
+  { name: 'Ornitholestes', habitat: 'land', meat: true, art: biped('#7a9a6a', '#5a7a4a',
+    'M110 68Q120 40 136 36L172 42Q184 50 178 60Q170 66 154 64L136 66Q128 72 124 90z',
+    line('M120 86l12 10 6-4', '#5a7a4a', 4) + teeth(152, 60, 3) + eye(148, 48)) },
+  { name: 'Heterodontosaurio', habitat: 'land', meat: false, art: biped('#b0a05a', '#8e7e3e',
+    'M108 68Q118 42 136 38L172 44Q184 52 178 62Q170 68 154 66L136 68Q128 74 124 90z',
+    line('M120 86l10 10 6-4', '#8e7e3e', 4) + path('M160 62l4 8 4-8 4 8 4-8z', '#fff') + eye(146, 50)) },
+  { name: 'Scelidosaurio', habitat: 'land', meat: false, art: quad('#9a8a5a', '#7a6a3e',
+    quadHead('#9a8a5a', '#7a6a3e', 158, 76, line('M174 96h10', '#213744', 3)),
+    dot(64, 82, '#5a4a26') + dot(84, 76, '#5a4a26') + dot(104, 82, '#5a4a26') + path('M56 70l-4-14 12 6zM76 62l2-16 10 14z', '#fff1cf')) },
+  { name: 'Tuojiangosaurio', habitat: 'land', meat: false, art: quad('#b09a5a', '#8e7a3e',
+    quadHead('#b09a5a', '#8e7a3e', 158, 76, line('M174 96h10', '#213744', 3)),
+    path('M60 66l-2-18 14 10zM80 58l4-20 12 16zM104 60l12-18 4 20z', '#fff1cf') + path('M40 96l-14 6 14 8z', '#fff1cf')) },
+  { name: 'Shunosaurio', habitat: 'land', meat: false, art: quad('#8ab0c0', '#6a8e9c',
+    quadHead('#8ab0c0', '#6a8e9c', 158, 74, line('M176 64h12', '#213744', 3)),
+    body(26, 92, 14, 14, '#6a8e9c') + dot(22, 88, '#fff1cf', 4) + dot(30, 96, '#fff1cf', 3)) },
+  { name: 'Edafosaurio', habitat: 'land', meat: false, art:
+    path('M44 92Q20 100 6 126Q32 116 54 106z', '#7a8a4a') + path('M50 82Q58 24 74 44Q90 18 104 44Q120 26 130 82z', '#a0b05a') +
+    line('M72 44L72 86M90 30L90 82M106 44L108 84', '#7a8a3a', 3) + body(92, 92, 46, 22, '#7a8a4a') +
+    line('M60 104l-10 12h-8M118 104l12 12h8', '#5a6a2e', 10) + path('M126 84Q148 74 170 84L194 96Q194 108 176 108L140 106Q130 104 124 100z', '#7a8a4a') + teeth(170, 107, 4) + eye(160, 90) },
+  { name: 'Moschops', habitat: 'land', meat: false, art: quad('#8a7a6a', '#6a5c4e',
+    quadHead('#8a7a6a', '#6a5c4e', 156, 74, body(176, 64, 10, 12, '#6a5c4e')), dot(70, 86, '#5a4c3e') + dot(96, 80, '#5a4c3e')) },
+  { name: 'Lystrosaurio', habitat: 'land', meat: false, art: quad('#7a9a7a', '#5a7a5a',
+    quadHead('#7a9a7a', '#5a7a5a', 156, 74, path('M168 62l6-12 6 12z', '#fff1cf')), '') },
+  { name: 'Inostrancevia', habitat: 'land', meat: true, art:
+    path('M46 88Q40 60 62 60Q84 60 82 88z', '#8a5a6a') + quad('#9a6a7a', '#7a4a5a',
+      quadHead('#9a6a7a', '#7a4a5a', 158, 74, path('M170 96l-2 22 8-18z', '#fff') + path('M180 96l-2 20 8-16z', '#fff')), '') },
+  { name: 'Scutosaurio', habitat: 'land', meat: false, art: quad('#6a8a6a', '#4a6a4a',
+    quadHead('#6a8a6a', '#4a6a4a', 156, 74, line('M176 64h12', '#213744', 3)), dot(66, 82, '#3a5a3a') + dot(88, 76, '#3a5a3a') + dot(108, 90, '#3a5a3a')) },
+  { name: 'Paraceraterio', habitat: 'land', meat: false, art:
+    line('M56 100Q28 100 4 132', '#a58a72', 9) + body(84, 96, 46, 30, '#a58a72') + leg(60, 110, 34, '#8a7058', 26) + leg(102, 110, 34, '#8a7058', 26) +
+    path('M112 74Q142 66 150 40Q156 20 174 18Q190 18 192 32Q188 44 168 44Q164 74 124 96z', '#a58a72') +
+    path('M172 18l8-12 6 12z', '#fff1cf') + eye(174, 30) },
+  { name: 'Rinoceronte lanudo', habitat: 'land', meat: false, art:
+    leg(44, 100, 36, '#6a5a4a', 24) + leg(112, 100, 36, '#6a5a4a', 24) + body(84, 82, 50, 34, '#8a7660') +
+    leg(68, 104, 32, '#8a7660', 22) + body(136, 72, 30, 28, '#8a7660') +
+    path('M154 60l4-24 12 22z', '#e8dcc8') + path('M138 54l10-18 6 20z', '#e8dcc8') + eye(150, 66) },
+  { name: 'Andrewsarchus', habitat: 'land', meat: true, art:
+    path('M50 88Q28 96 10 120Q34 112 56 104z', '#7a6a5a') + leg(52, 98, 34, '#6a5a4a', 16) + leg(112, 98, 34, '#6a5a4a', 16) +
+    body(86, 86, 46, 26, '#8a7a6a') + leg(70, 102, 32, '#8a7a6a', 16) +
+    path('M124 70Q140 56 168 62L198 76Q200 88 188 90L150 88Q136 92 124 100z', '#8a7a6a') +
+    path('M160 86l4 12 4-12 4 12 4-12z', '#fff') + eye(150, 74) },
+  { name: 'Tilosaurio', habitat: 'sea', meat: true, art:
+    path('M40 80L6 52Q12 80 6 108z', '#4a7a6a') + body(80, 84, 54, 26, '#5a8a7a') +
+    path('M100 66Q140 50 196 70Q200 84 188 90L130 92Q108 94 98 102z', '#5a8a7a') +
+    path('M60 54L86 30L110 56z', '#4a7a6a') + path('M92 104L72 128L120 108z', '#4a7a6a') +
+    path('M56 92Q86 104 120 94Q92 108 56 92z', '#e0f0ea') + teeth(156, 88, 6) + eye(150, 76) },
+  { name: 'Prognatodón', habitat: 'sea', meat: true, art:
+    path('M40 80L6 52Q12 80 6 108z', '#4a6a7a') + body(80, 84, 54, 27, '#5a7a8a') +
+    path('M100 66Q140 54 192 72Q198 86 186 92L130 94Q108 96 98 104z', '#5a7a8a') +
+    path('M62 56L88 30L112 58z', '#4a6a7a') + path('M92 104L72 130L120 110z', '#4a6a7a') +
+    path('M56 92Q86 104 120 96Q92 110 56 92z', '#e0f0ea') + path('M156 92l4 8 4-8 4 8 4-8z', '#fff') + eye(150, 78) },
+  { name: 'Shonisaurio', habitat: 'sea', meat: true, art:
+    path('M18 40Q40 66 58 82Q40 98 18 124Q30 82 18 40z', '#4a5a8a') + body(90, 82, 62, 30, '#5a6a9a') +
+    path('M100 62Q140 44 196 66Q200 80 188 86L130 88Q108 92 96 100z', '#5a6a9a') +
+    path('M60 50L90 24L116 56z', '#4a5a8a') + path('M100 104L80 132L132 110z', '#4a5a8a') +
+    path('M60 94Q96 106 136 92Q100 112 60 94z', '#e0e8f4') + teeth(150, 84, 5) + eye(150, 72) },
+  { name: 'Ofthalmosaurio', habitat: 'sea', meat: true, art:
+    path('M18 36Q44 62 62 80Q44 98 18 124Q30 80 18 36z', '#4a7a8a') + path('M50 80Q80 44 132 54Q176 60 198 80Q150 84 124 100Q82 108 50 80z', '#5a8a9a') +
+    path('M72 98Q120 112 190 84Q150 100 120 100Q94 104 72 98z', '#e8f4f8') + path('M96 56L112 22L128 56z', '#4a7a8a') +
+    path('M108 100L90 128L130 106z', '#4a7a8a') + `<circle cx="160" cy="72" r="12" fill="#fff"/><circle cx="162" cy="73" r="6" fill="#213744"/>` },
+  { name: 'Temnodontosaurio', habitat: 'sea', meat: true, art:
+    path('M18 36Q44 62 62 80Q44 98 18 124Q30 80 18 36z', '#3a5a7a') + path('M50 80Q80 44 132 54Q176 60 198 80Q150 84 124 100Q82 108 50 80z', '#4a6a8a') +
+    path('M72 98Q120 112 190 84Q150 100 120 100Q94 104 72 98z', '#e8f1fa') + path('M96 56L112 22L128 56z', '#3a5a7a') +
+    path('M108 100L90 128L130 106z', '#3a5a7a') + teeth(160, 86, 5) + eye(164, 70) },
+  { name: 'Nothosaurio', habitat: 'sea', meat: true, art: seaBody('#6a9a8a', '#4e7a6a',
+    seaHead('#6a9a8a', 170, 26, path('M150 30l-6-12 10 6z', '#fff1cf')), line('M64 84l-6 10M78 78l-6 10', '#4e7a6a', 3)) },
+  { name: 'Kronosaurio', habitat: 'sea', meat: true, art: seaBody('#5a7a8a', '#42606e',
+    seaHead('#5a7a8a', 168, 28, teeth(176, 34, 4)), dot(60, 96, '#42606e', 6)) },
+  { name: 'Xiphactinus', habitat: 'sea', meat: true, art:
+    path('M8 40Q40 60 62 84Q40 108 8 128Q24 84 8 40z', '#7a8a9a') + body(86, 84, 54, 26, '#8a9aaa') +
+    path('M120 70Q150 58 196 76Q200 88 186 92L132 92Q112 96 100 104z', '#8a9aaa') +
+    path('M58 60L80 36L96 62z', '#7a8a9a') + path('M96 104L78 130L118 108z', '#7a8a9a') +
+    path('M60 94Q100 106 140 92Q104 110 60 94z', '#eef4f8') + teeth(160, 90, 6) + eye(156, 78) },
+  { name: 'Leedsichthys', habitat: 'sea', meat: false, art:
+    path('M8 40Q40 60 62 84Q40 108 8 128Q24 84 8 40z', '#5a7a8a') + body(90, 84, 58, 32, '#6a8a9a') +
+    path('M120 64Q154 54 196 74Q200 88 184 92L132 94Q110 100 98 108z', '#6a8a9a') +
+    path('M62 58L84 32L100 60z', '#5a7a8a') + path('M96 108L76 134L120 112z', '#5a7a8a') +
+    path('M60 94Q104 108 144 92Q104 112 60 94z', '#dfeef4') + line('M120 84l12 2M132 92l12 2M144 82l12 2', '#4a6a7a', 2) + eye(154, 80) },
+  { name: 'Pterodáctilo', habitat: 'sky', meat: true, art: flyBody('#c9a06a', '#a87e4a', flyHead('#c9a06a', 148, 66, path('M150 58l14-8-4 14z', '#e0b52e'))) },
+  { name: 'Rhamphorhynchus', habitat: 'sky', meat: true, art: flyBody('#8a9a6a', '#6a7a4a', flyHead('#8a9a6a', 148, 66, path('M160 80l24 4-22 8z', '#6a7a4a') + teeth(158, 78, 4))) },
+  { name: 'Dsungaripterus', habitat: 'sky', meat: true, art: flyBody('#b0a08a', '#8e7e68', flyHead('#b0a08a', 146, 64, path('M150 64Q170 52 190 70Q176 72 160 76z', '#d0a03a') + path('M146 60l-4-14 12 8z', '#8e7e68'))) },
+  { name: 'Tapejara', habitat: 'sky', meat: true, art: flyBody('#6a8a9a', '#4a6a7a', flyHead('#6a8a9a', 148, 66, path('M140 54Q134 18 160 20Q176 28 160 58z', '#d05a5a') + path('M166 62l16-4-8 12z', '#e0b52e'))) },
+];
+EXTRA.push(...MORE);
 BASE.push(...EXTRA);
 
 const META: [number, string, [number, number], string, string][] = [
@@ -298,7 +499,63 @@ const META: [number, string, [number, number], string, string][] = [
   [6, 'Era un perezoso gigante que podía ponerse de pie.', [148, 22], 'marrón', '#7a6a56'],
   [3, 'Era como un armadillo gigante con un caparazón enorme.', [168, 92], 'marrón', '#9a7a5a'],
   [12, 'Fue un cocodrilo gigante.', [138, 78], 'verde', '#6f8a4a'],
-];
+  [6, 'Tenía un cuerno en la nariz y una cola fuerte.', [142, 40], 'rojo', '#a86a4a'],
+  [6, 'Era un raptor muy grande, con garras de hoz.', [142, 40], 'marrón', '#8a6a3a'],
+  [1, 'Tenía cuatro alas y planeaba entre los árboles.', [146, 46], 'gris', '#4a4a6a'],
+  [8, 'Fue de los primeros dinosaurios gigantes.', [158, 74], 'verde', '#9aa85a'],
+  [5, 'Tenía el cuello largo y comía plantas.', [158, 74], 'verde', '#7aa86a'],
+  [3, 'Era ligero y cazaba en grupo.', [144, 42], 'naranja', '#d08a5a'],
+  [4, 'Uno de los dinosaurios carnívoros más antiguos.', [144, 42], 'marrón', '#b87a4a'],
+  [1, 'Era pequeñito y muy rápido.', [148, 48], 'amarillo', '#c9a14a'],
+  [5, 'Tenía púas en la espalda y una cola con maza.', [158, 76], 'verde', '#8a9a5a'],
+  [6, 'Llevaba una armadura de placas y hombros con púas.', [158, 76], 'marrón', '#9a7a5a'],
+  [5, 'Su espalda estaba cubierta de placas duras.', [158, 76], 'marrón', '#a88a5a'],
+  [6, 'Podía andar a dos o a cuatro patas.', [158, 76], 'amarillo', '#b0a060'],
+  [7, 'Tenía una vela en la espalda y un pico de pato.', [158, 76], 'naranja', '#8aa85a'],
+  [7, 'Tenía una nariz abultada que tal vez sonaba.', [158, 76], 'turquesa', '#7ab0a8'],
+  [9, 'Tenía una cresta hueca en forma de casco.', [158, 76], 'azul', '#8a9ad0'],
+  [9, 'Cuidaba de sus crías en el nido.', [158, 76], 'amarillo', '#b09a6a'],
+  [4, 'Corría como un avestruz.', [154, 36], 'beige', '#c9b08a'],
+  [11, 'Tenía brazos enormes y una joroba.', [152, 48], 'morado', '#9a8aba'],
+  [2, 'Protegía sus huevos como un ave.', [150, 50], 'rojo', '#c07a5a'],
+  [8, 'Era un Oviraptor gigante con pico.', [150, 48], 'marrón', '#a08a5a'],
+  [9, 'Un carnívoro enorme cubierto de plumas.', [142, 38], 'gris', '#6a5a5a'],
+  [1, 'Tenía el cuerpo cubierto de plumas sencillas.', [146, 46], 'naranja', '#c98a4a'],
+  [11, 'Tenía el hocico largo de cocodrilo para pescar.', [140, 52], 'verde', '#6a9a8a'],
+  [8, 'Su hocico largo y delgado estaba hecho para pescar.', [142, 54], 'azul', '#7a8a9a'],
+  [13, 'Tenía dientes tan afilados como un tiburón.', [142, 36], 'marrón', '#8a7a6a'],
+  [12, 'Cazaba en grupo con otros de su especie.', [142, 38], 'marrón', '#b07a5a'],
+  [11, 'Tenía una cresta alta en la espalda.', [142, 38], 'verde', '#9a8a4a'],
+  [6, 'Tenía cuernos cortos y una cabeza robusta.', [146, 44], 'rojo', '#b05a4a'],
+  [7, 'Era un gran cazador de Sudamérica.', [146, 46], 'morado', '#8a5a6a'],
+  [9, 'Tenía un cuerno en la frente, como una corona.', [146, 46], 'marrón', '#a08a5a'],
+  [6, 'Era ligero, con patas largas y sin dientes fuertes.', [152, 46], 'amarillo', '#c9b06a'],
+  [2, 'Era pequeño y muy ágil.', [148, 48], 'verde', '#7a9a6a'],
+  [2, 'Tenía dientes de varios tipos, algo raro.', [146, 50], 'amarillo', '#b0a05a'],
+  [4, 'Fue uno de los primeros con armadura.', [158, 76], 'verde', '#9a8a5a'],
+  [7, 'Tenía placas en la espalda y púas en la cola.', [158, 76], 'amarillo', '#b09a5a'],
+  [10, 'Tenía una maza en la cola para defenderse.', [158, 74], 'azul', '#8ab0c0'],
+  [3, 'Tenía una vela en la espalda. ¡No era un dinosaurio!', [160, 90], 'verde', '#7a8a4a'],
+  [3, 'Era un pariente prehistórico de los mamíferos.', [156, 74], 'marrón', '#8a7a6a'],
+  [2, 'Sobrevivió a la mayor extinción de la Tierra.', [156, 74], 'verde', '#7a9a7a'],
+  [3, 'Tenía colmillos como sables.', [158, 74], 'morado', '#9a6a7a'],
+  [3, 'Parecía un lagarto enorme con placas.', [156, 74], 'verde', '#6a8a6a'],
+  [8, 'Era un pariente gigante del rinoceronte.', [174, 30], 'marrón', '#a58a72'],
+  [4, 'Tenía pelo y un gran cuerno en la nariz.', [150, 66], 'marrón', '#8a7660'],
+  [5, 'Era un mamífero carnívoro de dientes enormes.', [150, 74], 'marrón', '#8a7a6a'],
+  [15, 'Era un lagarto marino con dientes afilados.', [150, 76], 'verde', '#5a8a7a'],
+  [12, 'Tenía una mandíbula fuerte para romper conchas.', [150, 78], 'azul', '#5a7a8a'],
+  [21, 'Fue uno de los reptiles marinos más grandes.', [150, 72], 'azul', '#5a6a9a'],
+  [5, 'Tenía ojos enormes para ver en el mar oscuro.', [162, 73], 'azul', '#5a8a9a'],
+  [12, 'Era un ictiosaurio gigante con dientes.', [164, 70], 'azul', '#4a6a8a'],
+  [3, 'Nadaba y también podía salir a la orilla.', [170, 26], 'verde', '#6a9a8a'],
+  [10, 'Era como un cocodrilo gigante de mar.', [168, 28], 'azul', '#5a7a8a'],
+  [6, 'Era un pez enorme con dientes peligrosos.', [156, 78], 'azul', '#8a9aaa'],
+  [16, 'Fue un pez gigante que comía plancton.', [154, 80], 'azul', '#6a8a9a'],
+  [2, 'Fue uno de los primeros reptiles voladores.', [148, 66], 'marrón', '#c9a06a'],
+  [2, 'Tenía una cola larga y dientes afilados.', [148, 66], 'verde', '#8a9a6a'],
+  [3, 'Tenía un pico curvado para romper conchas.', [146, 64], 'marrón', '#b0a08a'],
+  [3, 'Tenía una cresta enorme en la cabeza.', [148, 66], 'azul', '#6a8a9a'],];
 // Dieta variada o medida con las alas abiertas
 const OMNI = new Set(['Gallimimus', 'Oviraptor', 'Archelon']);
 const WING = new Set(['Pteranodon', 'Quetzalcoatlus', 'Dimorfodonte']);
@@ -322,6 +579,73 @@ export function dino(i: number, mode: Mode = false): string {
   const art = SPECIES[i % SPECIES.length].art;
   const style = mode === true ? 'filter:brightness(0);opacity:.18' : mode ? FILTER[mode] : '';
   return `<svg viewBox="0 0 200 150" aria-hidden="true"${style ? ` style="${style}"` : ''}>${art}</svg>`;
+}
+
+export const customSvg = (c: CustomDino) => {
+  const col = c.color || '#5a9e48';
+  const heads: [string, number, number][] = [
+    [`<circle cx="152" cy="54" r="26" fill="${col}"/>`, 168, 48],
+    [`<path d="M130 70Q146 32 178 34L196 56Q186 76 152 76z" fill="${col}"/>`, 176, 50],
+    [`<ellipse cx="158" cy="52" rx="38" ry="20" fill="${col}"/><path d="M188 52l10 6-10 4z" fill="${col}"/>`, 174, 48],
+    [`<circle cx="152" cy="54" r="25" fill="${col}"/><path d="M140 34l6-18 10 16zM160 32l8-18 8 18z" fill="#fff1cf"/>`, 168, 50],
+    [`<path d="M128 66Q140 28 168 32Q192 36 190 58Q184 76 152 76Q134 74 128 66z" fill="${col}"/><path d="M136 34l-4-16 12 10zM154 30l2-16 10 14z" fill="${col}"/>`, 172, 50],
+    [`<ellipse cx="150" cy="56" rx="26" ry="22" fill="${col}"/><path d="M172 54l24 8-24 8z" fill="#f4c242"/>`, 160, 50],
+  ];
+  const bodies = [
+    `<ellipse cx="90" cy="88" rx="52" ry="32" fill="${col}"/>`,
+    `<ellipse cx="90" cy="88" rx="38" ry="40" fill="${col}"/>`,
+    `<path d="M40 88Q70 50 130 58Q160 64 156 104Q120 126 60 112z" fill="${col}"/>`,
+    `<circle cx="92" cy="88" r="38" fill="${col}"/>`,
+    `<ellipse cx="90" cy="90" rx="50" ry="24" fill="${col}"/>`,
+    `<path d="M38 92Q40 54 90 50Q140 46 150 88Q146 118 96 116Q50 116 38 92z" fill="${col}"/>`,
+  ];
+  const tails = [
+    `<path d="M52 86Q20 84 6 108Q38 112 62 104z" fill="${col}"/>`,
+    `<path d="M54 88Q22 70 4 52Q26 96 62 106z" fill="${col}"/>`,
+    `<path d="M54 90Q28 96 8 128Q42 118 66 104z" fill="${col}"/>`,
+    `<path d="M54 88Q22 70 4 52Q26 96 62 106z" fill="${col}"/><path d="M22 66l-14-14 12 2zM34 58l-8-18 12 8z" fill="${col}"/>`,
+    `<path d="M54 90Q24 98 8 122" fill="none" stroke="${col}" stroke-width="14" stroke-linecap="round"/><circle cx="8" cy="124" r="13" fill="${col}"/>`,
+    `<path d="M58 88Q34 92 14 116L10 128 24 124 30 134 38 118Q48 104 66 102z" fill="${col}"/>`,
+  ];
+  const [headArt, ex, ey] = heads[(c.head ?? 0) % heads.length];
+  const bodyArt = bodies[(c.body ?? 0) % bodies.length];
+  const tailArt = tails[(c.tail ?? 0) % tails.length];
+  const legs = `<rect x="68" y="104" width="16" height="38" rx="8" fill="${col}"/><rect x="104" y="104" width="16" height="38" rx="8" fill="${col}"/>`;
+  const patterns = [
+    '',
+    `<circle cx="72" cy="82" r="5" fill="rgba(0,0,0,.18)"/><circle cx="92" cy="96" r="6" fill="rgba(0,0,0,.18)"/><circle cx="112" cy="80" r="4" fill="rgba(0,0,0,.18)"/>`,
+    `<path d="M62 70v30M78 64v38M94 62v40M110 68v30" stroke="rgba(0,0,0,.18)" stroke-width="5" stroke-linecap="round"/>`,
+    `<ellipse cx="92" cy="99" rx="30" ry="14" fill="rgba(255,255,255,.4)"/>`,
+  ];
+  const pattern = patterns[(c.pattern ?? 0) % patterns.length];
+  const extra = (c.extra ?? 0) % 5;
+  const wings = extra === 2
+    ? `<path d="M70 72Q36 36 8 46Q30 76 62 88z" fill="rgba(255,255,255,.55)"/><path d="M112 72Q146 36 176 46Q154 76 120 88z" fill="rgba(255,255,255,.55)"/>`
+    : '';
+  const front = extra === 1
+    ? `<path d="M${ex - 18} ${ey - 24}l4-14 10 10zM${ex + 8} ${ey - 26}l10-12 4 16z" fill="#fff1cf"/>`
+    : extra === 3
+      ? `<path d="M58 66l8-18 8 18zM78 58l8-20 8 20zM98 56l8-20 8 20z" fill="rgba(0,0,0,.25)"/>`
+      : extra === 4
+        ? `<path d="M${ex - 16} ${ey - 30}l4-12 8 8 8-14 8 14 8-8 4 12z" fill="#ffd23f"/>`
+        : '';
+  const eyeMode = (c.eyes ?? 0) % 3;
+  const eyeArt = eyeMode === 1
+    ? `<path d="M${ex - 7} ${ey + 1}q7-8 14 0" fill="none" stroke="#213744" stroke-width="3" stroke-linecap="round"/>`
+    : eyeMode === 2
+      ? `<circle cx="${ex}" cy="${ey}" r="9" fill="#fff"/><circle cx="${ex + 2}" cy="${ey + 1}" r="5" fill="#213744"/><circle cx="${ex + 4}" cy="${ey - 2}" r="1.5" fill="#fff"/>`
+      : `<circle cx="${ex}" cy="${ey}" r="6" fill="#fff"/><circle cx="${ex + 1.5}" cy="${ey + .5}" r="3.5" fill="#213744"/><circle cx="${ex + 3}" cy="${ey - 1}" r="1.2" fill="#fff"/>`;
+  return `<svg viewBox="0 0 200 150" aria-hidden="true">${tailArt}${wings}${bodyArt}${pattern}${legs}${headArt}${front}${eyeArt}</svg>`;
+};
+
+// Complementos sobre un dino creado (el ojo está hacia 168,48)
+export function wearCustom(c: CustomDino, list: string[] = []): string {
+  const [ex, ey] = [168, 48];
+  const items = list.map(e => {
+    const a = ACCESSORIES.find(x => x[0] === e);
+    return a ? `<span class="acc" style="left:${(ex + a[1]) / 2}%;top:${(ey + a[2]) / 1.5}%">${e}</span>` : '';
+  }).join('');
+  return `<div class="wrap">${customSvg(c)}${items}</div>`;
 }
 
 // El dino con sus complementos puestos

@@ -3,7 +3,7 @@ import { say, tune, chomp, roar } from './audio';
 import { rnd, shuffle } from './questions';
 import { save } from './store';
 import { arena, type Item } from './arena';
-import { app, state, nav, screen, el, tap, owned, later, world, bubbles, heroHtml, extraAcc, accOwned } from './core';
+import { app, state, nav, screen, el, tap, owned, later, world, bubbles, heroHtml, extraAcc, accOwned, heroWith, heroMeat } from './core';
 
 // Premio al terminar una ronda: primero nacen animales; después, complementos
 export function reward(stars: number, again: () => void, back: () => void) {
@@ -17,7 +17,7 @@ export function reward(stars: number, again: () => void, back: () => void) {
   if (prizeAcc >= 0) {
     screen('win', `
       <p class="stars">${'⭐'.repeat(stars)}</p>
-      <div class="egg-prize">${wear(state.p.hero, [ACCESSORIES[prizeAcc][0]])}</div>
+      <div class="egg-prize">${heroWith([ACCESSORIES[prizeAcc][0]])}</div>
       <h2>${ACCESSORIES[prizeAcc][0]} ¡Nuevo complemento!</h2>
       <button class="big next" aria-label="Seguir">▶</button>`);
     tune([523, 659, 784, 1047, 784, 1047]);
@@ -43,8 +43,7 @@ export function reward(stars: number, again: () => void, back: () => void) {
 // Merienda libre, contando de 1 en 1, de 2 en 2, de 5 en 5...
 export function feast(again: () => void, back: () => void) {
   const step = [1, 2, 5, 10, 100][rnd(0, 4)];
-  const sp = SPECIES[state.p.hero];
-  const food = world() === 'sea' ? '🐟' : sp.meat ? '🍖' : '🌿';
+  const food = world() === 'sea' ? '🐟' : heroMeat() ? '🍖' : '🌿';
   const cells = shuffle(Array.from({ length: 20 }, (_, i) => i)).slice(0, 10);
   screen('feast', `
     <header><button class="round back" aria-label="Salir">⬅️</button><b class="count">0</b>

@@ -1,5 +1,5 @@
 import { LEVELS } from './questions';
-import { SPECIES, wear, ACCESSORIES, BASE_ACC } from './dino';
+import { SPECIES, wear, wearCustom, ACCESSORIES, BASE_ACC } from './dino';
 import { voice, say, cheer } from './audio';
 import { load } from './store';
 
@@ -64,9 +64,19 @@ export const el = <T extends HTMLElement = HTMLElement>(s: string) => app.queryS
 export const tap = (s: string, fn: (b: HTMLElement) => void) =>
   app.querySelectorAll<HTMLElement>(s).forEach(b => (b.onclick = () => fn(b)));
 
-export const world = () => SPECIES[state.p.hero].habitat;
+export const world = () => customHero() ? 'land' : SPECIES[state.p.hero].habitat;
+const customHero = () => state.p.heroCustom ? state.p.custom.find(c => c.id === state.p.heroCustom) ?? null : null;
+export const heroIndex = () => customHero() ? -1 : state.p.hero;
+export const heroName = () => customHero()?.name ?? SPECIES[state.p.hero].name;
+export const heroMeat = () => customHero() ? false : SPECIES[state.p.hero].meat;
+export const heroSvg = (i?: number) => {
+  const ch = i === undefined ? customHero() : null;
+  if (ch) return wearCustom(ch, state.p.acc[-1] ?? []);
+  const k = i ?? state.p.hero;
+  return wear(k, state.p.acc[k]);
+};
+export const heroWith = (list: string[]) => { const ch = customHero(); return ch ? wearCustom(ch, list) : wear(state.p.hero, list); };
 export const bubbles = '<span class="deco">' + '<u></u>'.repeat(6) + '</span>';
-export const heroSvg = (i = state.p.hero) => wear(i, state.p.acc[i]);
 export const heroHtml = () => `<div class="hero-move"><div>${heroSvg()}</div></div>`;
 
 armSleep();

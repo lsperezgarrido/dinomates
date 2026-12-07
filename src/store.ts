@@ -3,7 +3,7 @@ export interface Progress {
   hero: number; voiceName: string; pitch: number; clips: string[];
   gl: Record<string, number>; acc: Record<number, string[]>; gear: number; custom: CustomDino[]; childName: string;
   adventure: number; mission: Mission; missionStars: number; coins: number;
-  playCount: Record<string, number>; missCount: Record<string, number>; timeLimit: number;
+  playCount: Record<string, number>; missCount: Record<string, number>; timeLimit: number; heroCustom: string | null;
 }
 export interface CustomDino { id: string; name: string; head: number; body: number; tail: number; color: string; pattern: number; extra: number; eyes: number }
 export const newDinoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -12,7 +12,7 @@ const KEY = 'dinomates-v1';
 export const reset = (): Progress => ({
   unlocked: 1, stars: [], stickers: 0, ok: [], fail: [], hero: 0, voiceName: '', pitch: 1.6, clips: [], gl: {}, acc: {}, gear: 0, custom: [], childName: '',
   adventure: 0, mission: { day: '', start: 0, goal: 2, done: false }, missionStars: 0, coins: 0,
-  playCount: {}, missCount: {}, timeLimit: 0,
+  playCount: {}, missCount: {}, timeLimit: 0, heroCustom: null,
 });
 
 const fixDino = (c: Partial<CustomDino> | undefined): CustomDino => ({

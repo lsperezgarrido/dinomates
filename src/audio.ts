@@ -87,6 +87,17 @@ const ROARS: Roar[] = [
   { f0: 75, f1: 45, dur: .9, type: 'sawtooth', wob: 18, noise: .15 },
 ];
 
+// Relleno para los animales añadidos después: roar(i) usa el índice, así que ROARS
+// debe cubrir todos los SPECIES sin dar la vuelta. Los 43 primeros no cambian.
+for (let i = ROARS.length; i < 120; i++) {
+  const k = i % 12;
+  ROARS.push({
+    f0: 80 + k * 55, f1: 45 + k * 40, dur: .4 + (k % 5) * .18,
+    type: (['sawtooth', 'triangle', 'square', 'sine'] as OscillatorType[])[k % 4],
+    wob: 4 + k * 3, noise: k % 3 === 0 ? .08 : undefined, rep: k % 5 === 0 ? 2 : undefined,
+  });
+}
+
 export function roar(i = 1) {
   try {
     const c = audio(), p = ROARS[i % ROARS.length];

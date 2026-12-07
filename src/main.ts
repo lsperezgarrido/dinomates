@@ -1,13 +1,13 @@
 import './style.css';
 import { LEVELS, rnd, type Question } from './questions';
-import { SPECIES, dino } from './dino';
+import { SPECIES, dino, customSvg } from './dino';
 import { say, tune, chomp, roar, spanishVoices } from './audio';
 import { reset, save, migrate } from './store';
 import { showHelp } from './help';
 import { arena, type Item } from './arena';
-import { menu, GAMES, customSvg, openDinoEditor } from './games';
+import { menu, GAMES, openDinoEditor } from './games';
 import { reward } from './rewards';
-import { ROUND, app, state, nav, screen, el, tap, owned, later, world, bubbles, heroSvg, heroHtml, syncVoice, celebrate, accOwned, extraAcc, accList, collectionFull, notePlay, noteMiss, armSleep } from './core';
+import { ROUND, app, state, nav, screen, el, tap, owned, later, world, bubbles, heroSvg, heroHtml, syncVoice, celebrate, accOwned, extraAcc, accList, collectionFull, notePlay, noteMiss, armSleep, heroIndex, heroName } from './core';
 
 // Niveles máximos de los juegos que no los declaran en GAMES
 const GL_MAX: Record<string, number> = { memory: 4, clockset: 4, sfind: 4, scount: 4, ssum: 4, ssub: 4 };
@@ -19,7 +19,7 @@ function home() {
     <div class="row"><button class="big play" aria-label="Cuentas">▶</button>
       <button class="big games" aria-label="Juegos">🎮</button></div>
     <div class="gear-row"><button class="parents" aria-label="Zona de padres: mantener pulsado">⚙️</button></div>`);
-  tap('.hero', () => { roar(state.p.hero); say(`¡Soy ${SPECIES[state.p.hero].name}!`); });
+  tap('.hero', () => { roar(heroIndex() >= 0 ? state.p.hero : 0); say(`¡Soy ${heroName()}!`); });
   tap('.play', () => { notePlay('cuentas'); tune([523, 659, 784]); say('¡Hola! ¡Vamos a hacer cuentas!'); map(); });
   tap('.games', () => { tune([659, 784, 1047]); say('¡A jugar!'); menu(); });
   // Zona de padres: mantener pulsado el engranaje 2 s (o 5 toques rápidos).
@@ -189,7 +189,7 @@ function ficha(i: number) {
   tap('.roar', () => roar(i));
   tap('.read', () => say(`${s.name}. ${s.fact}`));
   tap('.choose', b => {
-    state.p.hero = i; save(state.p); b.textContent = '✔'; tune([523, 659, 784]); say(`¡Vamos a jugar con ${s.name}!`);
+    state.p.hero = i; state.p.heroCustom = null; save(state.p); b.textContent = '✔'; tune([523, 659, 784]); say(`¡Vamos a jugar con ${s.name}!`);
   });
   roar(i);
   later(() => say(`${s.name}. ${s.fact}`), 1300);
@@ -205,10 +205,14 @@ function fichaCustom(id: string) {
     <div class="pic fich">${customSvg(c)}</div>
     <h2>${esc(c.name)}</h2>
     <p class="fact">Es uno de tus dinos creados.</p>
-    <div class="row"><button class="big roar" aria-label="Escuchar">🔊</button></div>`);
+    <div class="row"><button class="big roar" aria-label="Escuchar">🔊</button><button class="big play-dino" aria-label="Jugar con este dino">▶</button></div>`);
   tap('.back', album);
   tap('.edit-dino', () => openDinoEditor(c.id, () => fichaCustom(c.id)));
-  tap('.roar', () => say(`Este es ${c.name}, tu dino.`));
+  tap('.play-dino', () => {
+    state.p.heroCustom = c.id; save(state.p);
+    tune([523, 659, 784]); say(`¡Vamos a jugar con ${c.name}!`);
+    el('.play-dino').textContent = '✔';
+  });  tap('.roar', () => say(`Este es ${c.name}, tu dino.`));
   say(`Este es ${c.name}, tu dino.`);
 }
 

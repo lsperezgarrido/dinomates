@@ -23,7 +23,7 @@ el progreso, se desbloquean todos los niveles y se puede borrar el progreso.
 ## Dónde tocar
 - `src/questions.ts`: niveles y dificultad de las cuentas (17 niveles; al añadir uno, siempre al final)
 - `src/games.ts`: menú 🎮 y los 22 juegos
-- `src/dino.ts`: dibujos y datos de los 43 animales
+- `src/dino.ts`: dibujos y datos de los 100 animales
 - `src/main.ts`: pantallas, cuentas, álbum, ficha y zona de padres
 - `src/style.css`: todos los estilos
 
@@ -44,7 +44,7 @@ Adivina mi número, Excava y encuentra, Rasca y cuenta, Rasca y suma y Rasca y r
 Fósiles (3 huesos por ronda) y Mi dino (juego libre) no tienen niveles.
 
 Cada ronda de 5 preguntas da un premio (un dinosaurio nuevo) y una merienda para contar de 1 en 1, 2, 5, 10 o 100.
-El primero (Mosasaurus) viene de regalo. Cuando ya están los 43, empieza la segunda colección: 8 complementos
+El primero (Mosasaurus) viene de regalo. Cuando ya están los 100, empieza la segunda colección: 8 complementos
 (🎈 🌈 🍦 🧸 🚀 🎸 🏅 🦴) para poner a los dinosaurios en Mi dino. Se ven en el álbum como "Complementos X / 8".
 
 Crea tu dino guarda varios dinos (hasta 12), con 6 cabezas, 6 cuerpos, 6 colas, 10 colores, patrones, adornos y ojos.
