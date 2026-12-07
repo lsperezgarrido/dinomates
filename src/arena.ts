@@ -2,14 +2,24 @@
 export interface Item { el: HTMLElement; eat: () => void; x: number; y: number }
 
 export function arena(box: HTMLElement, hero: HTMLElement, items: Item[]) {
-  let x = box.clientWidth / 2, y = box.clientHeight - 55;
+  let x = box.clientWidth / 2, y = Math.max(45, box.clientHeight - 52);
   let tx = x, ty = y, active: Item | null = null, dwell = 0, last = performance.now(), frame = 0, flip = 1;
 
-  const point = (e: PointerEvent) => {
-    const r = box.getBoundingClientRect();
-    tx = e.clientX - r.left; ty = e.clientY - r.top;
+  const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
+  const ring = (px: number, py: number) => {
+    const u = document.createElement('span');
+    u.className = 'tap-ring';
+    u.style.left = `${px}px`; u.style.top = `${py}px`;
+    box.appendChild(u);
+    setTimeout(() => u.remove(), 450);
   };
-  box.onpointerdown = e => { box.setPointerCapture(e.pointerId); point(e); };
+  const point = (e: PointerEvent, pulse = false) => {
+    const r = box.getBoundingClientRect();
+    tx = clamp(e.clientX - r.left, 20, box.clientWidth - 20);
+    ty = clamp(e.clientY - r.top, 20, box.clientHeight - 20);
+    if (pulse) ring(tx, ty);
+  };
+  box.onpointerdown = e => { box.setPointerCapture(e.pointerId); point(e, true); };
   box.onpointermove = e => { if (e.buttons || e.pointerType === 'touch') point(e); };
   box.onkeydown = e => {
     const item = items.find(i => i.el === e.target);
@@ -23,6 +33,9 @@ export function arena(box: HTMLElement, hero: HTMLElement, items: Item[]) {
 
   const loop = (now: number) => {
     if (!box.isConnected) return; // se cambió de pantalla
+    const mx = Math.min(48, box.clientWidth / 2 - 4), my = Math.min(40, box.clientHeight / 2 - 4);
+    x = clamp(x, mx, box.clientWidth - mx);
+    y = clamp(y, my, box.clientHeight - my);
     const dt = Math.min(now - last, 40); last = now;
     const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy);
     if (d > 2) {

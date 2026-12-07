@@ -42,7 +42,7 @@ function runQuiz(g: Game, n = 0, firstTry = 0, prev = '') {
     <div class="board">${r.board}<div class="help"></div></div>
     <div class="arena ${world()}">${bubbles}
       ${r.opts.map((o, i) => `<button class="bubble ${slots[i]}" data-i="${i}">${o.html}</button>`).join('')}
-      ${heroHtml()}${r.help ? '<button class="hint" aria-label="Ayuda">💡</button>' : ''}</div>`);
+      ${heroHtml()}</div>${r.help ? '<button class="hint hint2" aria-label="Ayuda">💡</button>' : ''}`);
   const help = () => { const box = el('.help'); if (r.help && !box.childElementCount) r.help(box); };
   r.setup?.(el('.board'));
   say(r.say);
@@ -367,13 +367,16 @@ const money = (lvl: number): Round => {
   const ans = coins.reduce((a, b) => a + b, 0);
   return { key: `${coins}`, say: '¿Cuánto dinero hay?', thanks: `Hay ${ans}.`,
     board: `<div class="row-help coins">${coins.map(coin).join('')}</div>`, opts: numOpts(ans, [-1, 1, 2, -2, 5, -5, 10, -10]),
-    help: box => {
-      box.innerHTML = `<div class="row-help coins">${coins.map(coin).join('')}</div>`;
+    setup: board => {
       let total = 0;
-      box.querySelectorAll<HTMLElement>('.coin').forEach((c, i) => (c.onclick = () => {
+      board.querySelectorAll<HTMLElement>('.coin').forEach((c, i) => (c.onclick = () => {
         if (c.classList.contains('counted')) return;
         c.classList.add('counted'); total += coins[i]; tune([400 + total * 8]); say(String(total));
       }));
+    },
+    help: box => {
+      box.innerHTML = '<p class="arrow">👆 Toca cada moneda para contar</p>';
+      say('Toca cada moneda para contar cuánto hay.');
     } };
 };
 
@@ -703,7 +706,7 @@ const scount = (lvl: number): SRound => {
   return {
     key: `${emoji}${n}${m}`, thanks: `Hay ${n} ${word}.`,
     say: `¿Cuántos ${word} hay? Rasca la tierra para encontrarlos.`,
-    html: `<div class="dig"><div class="items">${items}</div><canvas></canvas><button class="hint" aria-label="Quitar la tierra">💡</button></div>${answersHtml(opts)}`,
+    html: `<div class="dig"><div class="items">${items}</div><canvas></canvas></div><button class="hint hint2" aria-label="Quitar la tierra">💡</button>${answersHtml(opts)}`,
     setup: choose => {
       let wiped = false, moves = 0, total = 0;
       const d = dirt(el<HTMLCanvasElement>('canvas'), 52, () => {
@@ -806,7 +809,7 @@ const buildNumber = (lvl: number): Round => {
   return {
     key: `N${v}`, say: `Construye el número ${v} con bloques.`, thanks: `Es el ${v}.`,
     board: `<div class="prompt">🔢</div><div class="sum">${digitChips(v)}</div>`,
-    opts: options(v, near).map(n => ({ html: blocksHtml(n), ok: n === v, say: `Ese es el ${n}` })),
+    opts: options(v, near).map(n => ({ html: `<div class="bblocks">${blocksHtml(n)}</div>`, ok: n === v, say: `Ese es el ${n}` })),
     help: box => { box.innerHTML = `<div class="row-help">${digitChips(v)}</div>`; },
   };
 };
@@ -858,9 +861,10 @@ function guessNumber() {
         <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
         <button class="round speak" aria-label="Repetir">🔊</button></header>
       <div class="board"><div class="prompt">🤔</div>
-        <div class="guess-range"><b class="lo">${lo}</b><span>→</span><b class="mid">${mid}</b><span>→</span><b class="hi">${hi}</b></div></div>
-      <div class="guess-btns"><button class="big down" aria-label="Menor o igual">🔽<small>MENOR</small></button>
-        <button class="big up" aria-label="Mayor">🔼<small>MAYOR</small></button></div>`);
+        <div class="guess-range"><b class="lo">${lo}</b><span>→</span><b class="mid">${mid}</b><span>→</span><b class="hi">${hi}</b></div>
+        <div class="guess-bar"><i style="left:${(lo - 1) / max * 100}%;width:${(hi - lo + 1) / max * 100}%"></i></div></div>
+      <div class="guess-btns"><button class="big down" aria-label="El número es menor o igual">🔽<span class="gbar down"><i></i><i></i><i></i></span></button>
+        <button class="big up" aria-label="El número es mayor">🔼<span class="gbar up"><i></i><i></i><i></i></span></button></div>`);
     const ask = () => say(`Pienso un número. ¿Es mayor que ${mid}? Si es mayor, toca arriba; si no, toca abajo.`);
     tap('.back', menu);
     tap('.speak', ask);
@@ -888,6 +892,8 @@ function guessNumber() {
         el('.mid').textContent = String(mid);
         el('.lo').textContent = String(lo);
         el('.hi').textContent = String(hi);
+        const bar = app.querySelector<HTMLElement>('.guess-bar i');
+        if (bar) { bar.style.left = `${(lo - 1) / max * 100}%`; bar.style.width = `${(hi - lo + 1) / max * 100}%`; }
         ask();
       }
     };
@@ -926,8 +932,9 @@ const calendar = (lvl: number): Round => {
   const ans = arr[j];
   const opts = shuffle([ans, ...sample(arr.filter(x => x !== ans), 2)])
     .map(v => ({ html: `<b class="chip">${v}</b>`, ok: v === ans, say: v }));
+  const qSay = `¿Qué ${months ? 'mes' : 'día'} viene ${next ? 'después' : 'antes'} del ${arr[i]}? ${opts.map(o => o.say).join(', ')}.`;
   return {
-    key: `C${months ? 'm' : 'd'}${i}${next}`, say: `¿Qué ${months ? 'mes' : 'día'} viene ${next ? 'después' : 'antes'} del ${arr[i]}?`,
+    key: `C${months ? 'm' : 'd'}${i}${next}`, say: qSay,
     thanks: `Es ${ans}.`,
     board: `<div class="prompt">${months ? '📅' : '🗓️'} ${next ? '➡️' : '⬅️'}</div><div class="cal-row">${arr.map((v, k) => `<b class="chip ${k === i ? 'hl' : ''}">${v}</b>`).join('')}</div>`,
     opts,
@@ -999,7 +1006,18 @@ function puzzle() {
   const round = (prev = 0) => {
     let a = pick(ALL);
     for (let i = 0; i < 12 && a === prev; i++) a = pick(ALL);
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 150">${SPECIES[a].art}</svg>`;
+    const art = SPECIES[a].art;
+    const probe = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    probe.setAttribute('viewBox', '0 0 200 150');
+    probe.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;visibility:hidden';
+    probe.innerHTML = art;
+    document.body.appendChild(probe);
+    let bb = { x: 0, y: 0, width: 200, height: 150 };
+    try { const b = (probe as SVGSVGElement).getBBox(); if (b.width > 4 && b.height > 4) bb = b; } catch { /* sin medidas */ }
+    probe.remove();
+    const pad = Math.max(4, Math.max(bb.width, bb.height) * .06);
+    const vx = bb.x - pad, vy = bb.y - pad, vw = bb.width + pad * 2, vh = bb.height + pad * 2;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vx} ${vy} ${vw} ${vh}">${art}</svg>`;
     const uri = 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
     const tiles = shuffle(Array.from({ length: total }, (_, i) => i));
     if (tiles.every((v, i) => v === i)) [tiles[0], tiles[1]] = [tiles[1], tiles[0]];
@@ -1009,7 +1027,7 @@ function puzzle() {
         <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
         <button class="round speak" aria-label="Repetir">🔊</button></header>
       <div class="puzzle-ref">${dino(a)}</div>
-      <div class="puzzle-grid" style="--cols:${cols}"></div>
+      <div class="puzzle-grid" style="--cols:${cols};--rows:${rows};aspect-ratio:${vw}/${vh}"></div>
       <button class="hint hint2" aria-label="Ayuda">💡</button>`);
     const done = () => tiles.every((v, i) => v === i);
     const render = () => {
@@ -1055,10 +1073,11 @@ function puzzle() {
 
 function skeleton() {
   const g = { id: 'skeleton' };
-  const slots = [[50, 18], [38, 40], [62, 40], [36, 70], [64, 70]];
-  let n = 0, first = 0;
+  const slots = [[50, 16], [37, 38], [63, 38], [36, 62], [64, 62]];
+  const pieces = ['💀', '🩻', '🦴', '🦵', '🐾'];
+  let n = 0;
   const round = () => {
-    let a = pick(ALL);
+    const a = pick(ALL);
     screen('skeleton', `
       <header><button class="round back" aria-label="Juegos">🎮</button>
         <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🦴</i>`).join('')}</div>
@@ -1067,12 +1086,17 @@ function skeleton() {
         <div class="sk-shape">${dino(a, 'fossil')}</div>
         ${slots.map(([x, y], i) => `<i class="bone-slot" data-i="${i}" style="left:${x}%;top:${y}%"></i>`).join('')}
         ${slots.map((_, i) => `<button class="bone" data-i="${i}" aria-label="Hueso"
-          style="left:${8 + (i % 3) * 28}%;top:${82 + Math.floor(i / 3) * 12}%">🦴</button>`).join('')}
+          style="left:${16 + (i % 3) * 32}%;top:${68 + Math.floor(i / 3) * 12}%">${pieces[i]}</button>`).join('')}
       </div>`);
     let drag: HTMLElement | null = null, offX = 0, offY = 0, placed = 0;
     tap('.back', menu);
     tap('.speak', () => say('Arrastra cada hueso a su sitio.'));
     const stage = el('.skeleton-stage');
+    const findSlot = (cx: number, cy: number) => [...app.querySelectorAll<HTMLElement>('.bone-slot')].find(s => {
+      if (s.classList.contains('filled')) return false;
+      const r = s.getBoundingClientRect();
+      return cx >= r.left - 12 && cx <= r.right + 12 && cy >= r.top - 12 && cy <= r.bottom + 12;
+    });
     stage.onpointerdown = e => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('.bone');
       if (!b || b.classList.contains('fixed')) return;
@@ -1085,23 +1109,22 @@ function skeleton() {
       const r = stage.getBoundingClientRect();
       drag.style.left = (e.clientX - r.left - offX) + 'px';
       drag.style.top = (e.clientY - r.top - offY) + 'px';
+      const over = findSlot(e.clientX, e.clientY);
+      app.querySelectorAll('.bone-slot').forEach(s => s.classList.toggle('hover', s === over));
     };
     const finish = () => {
       tune([523, 659, 784, 1047]); say(`¡Esqueleto listo! Es un ${SPECIES[a].name}.`);
       el('.dots').children[n].classList.add('done');
       later(() => {
-        if (n + 1 < ROUND) return round();
+        if (++n < ROUND) return round();
         bump(g.id, 1);
         reward(3, () => { n = 0; round(); }, menu);
       }, 2400);
     };
     stage.onpointerup = e => {
       if (!drag) return;
-      const slot = [...app.querySelectorAll<HTMLElement>('.bone-slot')].find(s => {
-        if (s.classList.contains('filled')) return false;
-        const r = s.getBoundingClientRect();
-        return e.clientX >= r.left - 8 && e.clientX <= r.right + 8 && e.clientY >= r.top - 8 && e.clientY <= r.bottom + 8;
-      });
+      app.querySelectorAll('.bone-slot').forEach(s => s.classList.remove('hover'));
+      const slot = findSlot(e.clientX, e.clientY);
       if (slot) {
         slot.classList.add('filled');
         drag.classList.remove('dragging'); drag.classList.add('fixed');
@@ -1266,17 +1289,27 @@ function createDino() {
   screen('create', `
     <header><button class="round back" aria-label="Juegos">🎮</button><b>Tu dino</b><span></span></header>
     <div class="cpreview" id="cpreview">${customSvg(c)}</div>
-    ${row('Cabeza', 'head', 3)}${row('Cuerpo', 'body', 3)}${row('Cola', 'tail', 3)}
+    <div class="create-grid">
+      ${row('Cabeza', 'head', 3)}${row('Cuerpo', 'body', 3)}${row('Cola', 'tail', 3)}
+    </div>
     <div class="create-row"><b>Color</b>${colors.map(([nm, hex]) =>
-      `<button class="color" data-c="${hex}" aria-label="${nm}" style="background:${hex}"></button>`).join('')}</div>
-    <label class="text">Nombre <input class="cname" value="${esc(c.name)}" maxlength="12" placeholder="Mi dino"></label>
-    <button class="big csave" aria-label="Guardar">💾</button>`);
-  const draw = () => { el('#cpreview').innerHTML = customSvg(c); };
+      `<button class="color ${c.color === hex ? 'on' : ''}" data-c="${hex}" aria-label="${nm}" style="background:${hex}"></button>`).join('')}</div>
+    <div class="create-save"><input class="cname" value="${esc(c.name)}" maxlength="12" placeholder="Mi dino"><button class="big csave" aria-label="Guardar">💾</button></div>`);
+  const mark = (sel: string, val: number) => app.querySelectorAll<HTMLElement>(sel).forEach(b => b.classList.toggle('on', Number(b.dataset.i) === val));
+  const draw = () => {
+    el('#cpreview').innerHTML = customSvg(c);
+    mark('button.head', c.head); mark('button.body', c.body); mark('button.tail', c.tail);
+  };
   tap('.back', menu);
   tap('button.head', b => { c.head = Number(b.dataset.i); draw(); tune([523, 659]); });
   tap('button.body', b => { c.body = Number(b.dataset.i); draw(); tune([523, 659]); });
   tap('button.tail', b => { c.tail = Number(b.dataset.i); draw(); tune([523, 659]); });
-  tap('.color', b => { c.color = b.dataset.c!; draw(); tune([523, 659]); });
+  tap('.color', b => {
+    c.color = b.dataset.c!;
+    app.querySelectorAll('.color').forEach(x => x.classList.toggle('on', x === b));
+    draw(); tune([523, 659]);
+  });
+  draw();
   tap('.csave', () => {
     c.name = el<HTMLInputElement>('.cname').value.trim() || 'Mi dino';
     state.p.custom = { ...c }; save(state.p);
@@ -1332,20 +1365,34 @@ function traceRound(glyph: string, label: string, dots: string, back: () => void
   const cv = el<HTMLCanvasElement>('.trace-canvas');
   const w = cv.width = cv.clientWidth, h = cv.height = cv.clientHeight;
   const c = cv.getContext('2d')!;
-  const trail: [number, number][] = [];
+  const trails: [number, number][][] = [];
+  let cur: [number, number][] = [];
   let hint = false, done = false, reveal = false, drawing = false;
   const draw = () => {
     c.clearRect(0, 0, w, h);
-    c.strokeStyle = '#c6d6de'; c.lineWidth = reveal ? 10 : 2; c.setLineDash(reveal ? [] : [5, 7]);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    c.strokeStyle = reveal ? '#ffd45c' : '#d8e6ed';
+    c.lineWidth = reveal ? 26 : 22;
+    for (const line of strokes) {
+      c.beginPath(); line.forEach(([x, y], i) => i ? c.lineTo(x * w / 100, y * h / 100) : c.moveTo(x * w / 100, y * h / 100)); c.stroke();
+    }
+    c.strokeStyle = '#9fb3bf'; c.lineWidth = 3; c.setLineDash([6, 8]);
     for (const line of strokes) {
       c.beginPath(); line.forEach(([x, y], i) => i ? c.lineTo(x * w / 100, y * h / 100) : c.moveTo(x * w / 100, y * h / 100)); c.stroke();
     }
     c.setLineDash([]);
-    for (const p of pts) if (!p.seen) { c.fillStyle = '#9fb3bf'; c.beginPath(); c.arc(p.x * w / 100, p.y * h / 100, 1.6, 0, 7); c.fill(); }
-    for (const p of pts) if (p.seen) { c.fillStyle = '#7ee08a'; c.beginPath(); c.arc(p.x * w / 100, p.y * h / 100, 3.5, 0, 7); c.fill(); }
-    if (trail.length > 1) {
-      c.strokeStyle = '#ff8a4c'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath();
-      trail.forEach(([x, y], i) => i ? c.lineTo(x * w / 100, y * h / 100) : c.moveTo(x * w / 100, y * h / 100)); c.stroke();
+    // Punto de inicio verde en el primer trazo pendiente
+    const nextLine = strokes.find(line => line.some(([lx, ly]) => pts.some(p => !p.seen && Math.hypot(p.x - lx, p.y - ly) < 4))) ?? strokes[0];
+    if (nextLine.length) {
+      c.fillStyle = '#43a047';
+      c.beginPath(); c.arc(nextLine[0][0] * w / 100, nextLine[0][1] * h / 100, 9, 0, 7); c.fill();
+    }
+    for (const p of pts) if (p.seen) { c.fillStyle = '#7ee08a'; c.beginPath(); c.arc(p.x * w / 100, p.y * h / 100, 6, 0, 7); c.fill(); }
+    c.strokeStyle = '#ff8a4c'; c.lineWidth = 10;
+    for (const tr of trails) if (tr.length > 1) {
+      c.beginPath();
+      tr.forEach(([x, y], i) => i ? c.lineTo(x * w / 100, y * h / 100) : c.moveTo(x * w / 100, y * h / 100));
+      c.stroke();
     }
   };
   const norm = (e: PointerEvent): [number, number] => {
@@ -1353,19 +1400,14 @@ function traceRound(glyph: string, label: string, dots: string, back: () => void
     return [(e.clientX - r.left) / r.width * 100, (e.clientY - r.top) / r.height * 100];
   };
   const mark = () => {
-    const [x, y] = trail[trail.length - 1];
-    for (const p of pts) if (Math.hypot(p.x - x, p.y - y) < 9) p.seen = true;
+    const [x, y] = cur[cur.length - 1];
+    for (const p of pts) if (Math.hypot(p.x - x, p.y - y) < 11) p.seen = true;
     draw();
     if (!done && pts.filter(p => p.seen).length / pts.length > .72) { done = true; onDone(hint); }
   };
-  cv.onpointerdown = e => { drawing = true; cv.setPointerCapture(e.pointerId); trail.push(norm(e)); mark(); };
-  cv.onpointermove = e => { if (!drawing || done) return; trail.push(norm(e)); mark(); };
-  cv.onpointerup = () => {
-    drawing = false;
-    if (done || !trail.length) return;
-    say('Casi, vuelve a intentarlo.');
-    trail.length = 0; pts.forEach(p => (p.seen = false)); draw();
-  };
+  cv.onpointerdown = e => { if (done) return; drawing = true; cv.setPointerCapture(e.pointerId); cur = [norm(e)]; trails.push(cur); mark(); };
+  cv.onpointermove = e => { if (!drawing || done) return; cur.push(norm(e)); mark(); };
+  cv.onpointerup = cv.onpointercancel = () => { drawing = false; };
   tap('.back', back);
   tap('.speak', () => say(`Traza ${label} con el dedo.`));
   tap('.hint', () => { hint = true; reveal = true; draw(); later(() => { reveal = false; draw(); }, 1500); say(`Sigue los puntos de ${label}.`); });
@@ -1503,8 +1545,9 @@ function adventure() {
     <header><button class="round back" aria-label="Juegos">🎮</button><b>La aventura</b><span></span></header>
     <div class="islands">${ISLANDS.map((it, i) => `<button class="island ${i <= p.adventure ? '' : 'locked'}" data-i="${i}">
       <b>${i <= p.adventure ? it.icon : '🔒'}</b><small>${i <= p.adventure ? it.name : 'Isla bloqueada'}</small></button>`).join('')}</div>
-    <p class="fact">${p.adventure >= ISLANDS.length ? '¡Has recorrido todas las islas!' : 'Toca una isla para oír su historia y aceptar el reto.'}</p>`);
+    <p class="fact">${p.adventure >= ISLANDS.length ? '¡Todas las islas completadas!' : 'Toca una isla y escucha su historia.'}</p>`);
   tap('.back', menu);
+  say(p.adventure >= ISLANDS.length ? '¡Has recorrido todas las islas!' : 'Toca una isla y escucha su historia.');
   tap('.island', b => {
     const i = Number(b.dataset.i);
     if (i > p.adventure) return say('Termina primero la isla anterior.');
@@ -1532,7 +1575,7 @@ function mission() {
     <div class="mission-card"><b>🎯 ${def.text}</b>
       <div class="mission-bar"><i style="width:${progress / m.goal * 100}%"></i></div>
       <p>${progress} / ${m.goal}</p>
-      <p class="fact">${m.done ? '¡Misión cumplida! Tienes una pegatina 🏅' : 'Cumple la misión y gana una pegatina para tu álbum.'}</p></div>
+      <p class="fact">${m.done ? '¡Misión cumplida! 🏅' : 'Completa la misión para ganar una pegatina.'}</p></div>
     <button class="big mission-play" aria-label="Jugar">▶</button>`);
   tap('.back', menu);
   tap('.mission-play', () => launch(def.id));
@@ -1552,7 +1595,7 @@ function museum() {
       <div class="museum">
         <div class="museum-rooms">${HOMES.map(h => `<div class="room" data-h="${h[0]}"><b>${h[1]}</b><small>${h[2]}</small></div>`).join('')}</div>
         <div class="museum-tray">${ids.map((i, k) => `<button class="museum-item" data-i="${k}" data-hab="${SPECIES[i].habitat}"
-          style="left:${6 + k * 18}%;top:6px" aria-label="Dinosaurio">${dino(i)}</button>`).join('')}</div>
+          style="left:${8 + (k % 3) * 32}%;top:${22 + Math.floor(k / 3) * 36}%" aria-label="Dinosaurio">${dino(i)}</button>`).join('')}</div>
       </div>`);
     let drag: HTMLElement | null = null, offX = 0, offY = 0, placed = 0;
     const box = el('.museum-tray');
@@ -1571,6 +1614,11 @@ function museum() {
       const b = box.getBoundingClientRect();
       drag.style.left = (e.clientX - b.left - offX) + 'px';
       drag.style.top = (e.clientY - b.top - offY) + 'px';
+      const over = [...app.querySelectorAll<HTMLElement>('.room')].find(r => {
+        const rb = r.getBoundingClientRect();
+        return e.clientX >= rb.left && e.clientX <= rb.right && e.clientY >= rb.top && e.clientY <= rb.bottom;
+      });
+      app.querySelectorAll('.room').forEach(r => r.classList.toggle('hover', r === over));
     };
     const finish = () => {
       tune([523, 659, 784, 1047]); say('¡Museo listo!');
@@ -1582,6 +1630,7 @@ function museum() {
     };
     box.onpointerup = e => {
       if (!drag) return;
+      app.querySelectorAll('.room').forEach(r => r.classList.remove('hover'));
       const room = [...app.querySelectorAll<HTMLElement>('.room')].find(r => {
         const b = r.getBoundingClientRect();
         return e.clientX >= b.left && e.clientX <= b.right && e.clientY >= b.top && e.clientY <= b.bottom;
@@ -1637,7 +1686,7 @@ function growing() {
     <div class="grow-art">${art}</div>
     <p class="grow-name">${stage === 0 ? 'Huevo' : stage === 1 ? 'Bebé' : 'Adulto'}</p>
     <div class="mission-bar"><i style="width:${Math.min(100, state.p.stickers / 8 * 100)}%"></i></div>
-    <p class="fact">Cada ronda que terminas hace crecer a tu dino. Llevas ${state.p.stickers} rondas.</p>
+    <p class="fact">Cada ronda lo hace crecer. Llevas ${state.p.stickers} rondas.</p>
     <button class="big mission-play" aria-label="Jugar">▶</button>`);
   tap('.back', menu);
   tap('.mission-play', () => launch('care'));
@@ -1739,18 +1788,24 @@ function simon() {
       later(() => pad.classList.remove('on'), 400);
     };
     const playNext = () => {
-      if (i >= seq.length) { playing = false; say('Tu turno.'); return; }
+      if (i >= seq.length) {
+        playing = false;
+        const pr = app.querySelector('.prompt');
+        if (pr) pr.textContent = '👆 ¡Tu turno!';
+        say('Tu turno.');
+        return;
+      }
       flash(seq[i++]); later(playNext, 650);
     };
     later(playNext, 800);
     tap('.back', menu);
-    tap('.speak', () => { i = 0; playing = true; later(playNext, 500); });
+    tap('.speak', () => { i = 0; playing = true; el('.prompt').textContent = '👂 Escucha y repite'; later(playNext, 500); });
     tap('.pad', b => {
       if (playing) return;
       const k = Number(b.dataset.k); flash(k);
       if (k !== seq[input]) {
         tune([260, 220]); say('Casi, escucha otra vez.');
-        input = 0; playing = true; i = 0; later(playNext, 800); return;
+        input = 0; playing = true; i = 0; el('.prompt').textContent = '👂 Escucha y repite'; later(playNext, 800); return;
       }
       input++;
       if (input === seq.length) {
@@ -1768,13 +1823,16 @@ function simon() {
 
 function twoPlayers() {
   let turn = 0, score = [0, 0], total = 0;
+  const P = [['🦖', '#d7efff', '#1e88e5'], ['🦕', '#ffe9d6', '#fb8c00']];
   const round = () => {
     const q = LEVELS[rnd(0, 2)].make();
+    const [av, bg, bd] = P[turn];
     screen('duo', `
       <header><button class="round back" aria-label="Juegos">🎮</button><b>Dos jugadores</b><span></span></header>
-      <p class="turn">🙋 Jugador ${turn + 1} · P1 ${score[0]} — P2 ${score[1]}</p>
+      <div class="duo-turn" style="background:${bg};border-color:${bd}">
+        <span>${av}</span><b>${P[0][0]} ${score[0]} — ${score[1]} ${P[1][0]}</b></div>
       <div class="sum">${q.parts.map(p => /\d|\?/.test(p) ? `<i>${p}</i>` : `<em>${p}</em>`).join('')}</div>
-      <div class="duo-opts">${q.options.map(o => `<button class="big duo-opt" data-v="${o}">${o}</button>`).join('')}</div>`);
+      <div class="duo-opts" style="--pc:${bd}">${q.options.map(o => `<button class="big duo-opt" data-v="${o}">${o}</button>`).join('')}</div>`);
     say(`Jugador ${turn + 1}. ${q.say}`);
     tap('.back', menu);
     tap('.duo-opt', b => {
@@ -1849,11 +1907,26 @@ export const GAMES: Game[] = [
   { id: 'duo', name: 'Dos jugadores', icon: '🙋', color: '#c7a6ff', start: twoPlayers },
 ];
 
+const CATS: [string, string, Set<string> | null][] = [
+  ['all', '🌟', null],
+  ['dino', '🦕', new Set(['whois', 'where', 'memory', 'sizes', 'puzzle', 'skeleton', 'timeline', 'fit', 'chain', 'map', 'care', 'growing', 'museum'])],
+  ['num', '🔢', new Set(['compare', 'around', 'parity', 'double', 'pattern', 'clock', 'clockset', 'money', 'build', 'volcano', 'river', 'guess', 'parts', 'calendar', 'elapsed', 'symmetry', 'charts', 'incubator', 'duo'])],
+  ['abc', '🔤', new Set(['letters', 'colors', 'shapes', 'sounds', 'tracing', 'myname', 'claps', 'rhymes'])],
+  ['dig', '⛏️', new Set(['dig', 'sfind', 'scount', 'ssum', 'ssub'])],
+  ['free', '🎨', new Set(['create', 'adventure', 'mission', 'shop', 'color', 'maze', 'simon'])],
+];
+let activeCat = 'all';
+
 export function menu() {
+  const cat = CATS.find(c => c[0] === activeCat) ?? CATS[0];
+  const list = GAMES.map((g, i) => ({ g, i })).filter(({ g }) => !cat[2] || cat[2].has(g.id));
   screen('map menu', `
     <header><button class="round back" aria-label="Inicio">🏠</button></header>
-    <ol>${GAMES.map((g, i) => `<li><button class="level tile" data-i="${i}" style="--c:${g.color}" aria-label="${g.name}"><b>${g.icon}</b><small>${g.name}</small></button></li>`).join('')}</ol>`);
+    <div class="cats">${CATS.map(([id, icon]) =>
+      `<button class="cat ${id === activeCat ? 'on' : ''}" data-c="${id}" aria-label="${id}">${icon}</button>`).join('')}</div>
+    <ol>${list.map(({ g, i }) => `<li><button class="level tile" data-i="${i}" style="--c:${g.color}" aria-label="${g.name}"><b>${g.icon}</b><small>${g.name}</small></button></li>`).join('')}</ol>`);
   tap('.back', nav.home);
+  tap('.cat', b => { activeCat = b.dataset.c!; tune([523]); menu(); });
   tap('.tile', b => {
     const g = GAMES[Number(b.dataset.i)];
     notePlay(g.id);

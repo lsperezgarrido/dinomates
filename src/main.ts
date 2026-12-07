@@ -99,8 +99,8 @@ function play(level: number, n = 0, firstTry = 0, previous = '') {
     <div class="board">${task}<div class="help"></div></div>
     <div class="arena ${world()}">${bubbles}
       ${q.options.map((o, i) => `<button class="bubble b${i}" data-v="${o}">${o}</button>`).join('')}
-      ${heroHtml()}
-      <button class="hint" aria-label="Ayuda">💡</button></div>`);
+      ${heroHtml()}</div>
+    <button class="hint hint2" aria-label="Ayuda">💡</button>`);
   const help = () => showHelp(q, el('.help'));
   if (q.kind === 'mul' && q.answer <= 30) help(); // los nidos forman parte del enunciado
   say(q.say);
