@@ -788,6 +788,207 @@ const sfind = (lvl: number): SRound => {
   };
 };
 
+/* ---------- Matemáticas nuevas (tanda 1) ---------- */
+const placesOf = (v: number) => [Math.floor(v / 1000), Math.floor(v % 1000 / 100), Math.floor(v % 100 / 10), v % 10];
+const block = (cls: string, n: number) => Array(n).fill(`<i class="blk ${cls}"></i>`).join('');
+const blocksHtml = (v: number) => {
+  const [th, hu, te, un] = placesOf(v);
+  return `<div class="blocks">${block('th', th)}${block('hu', hu)}${block('te', te)}${block('un', un)}</div>`;
+};
+const digitChips = (v: number) => [...String(v)].map((d, i, a) => `<b class="chip p${a.length - 1 - i}">${d}</b>`).join('');
+
+const buildNumber = (lvl: number): Round => {
+  const v = rnd([11, 101, 1001, 1001][lvl], [99, 999, 9999, 9999][lvl]);
+  const near = v > 1000 ? [-1000, 1000, -100, 100, -10, 10, -1, 1]
+    : v > 100 ? [-100, 100, -10, 10, -1, 1] : [-10, 10, -1, 1, 2];
+  return {
+    key: `N${v}`, say: `Construye el número ${v} con bloques.`, thanks: `Es el ${v}.`,
+    board: `<div class="prompt">🔢</div><div class="sum">${digitChips(v)}</div>`,
+    opts: options(v, near).map(n => ({ html: blocksHtml(n), ok: n === v, say: `Ese es el ${n}` })),
+    help: box => { box.innerHTML = `<div class="row-help">${digitChips(v)}</div>`; },
+  };
+};
+
+const volcano = (lvl: number): Round => {
+  const [start, step] = [[10, 1], [20, 1], [100, 10], [100, 5]][lvl];
+  const n = rnd(3, Math.floor(start / step));
+  const nums = [n, n - 1, n - 2].map(k => k * step);
+  const ans = (n - 3) * step;
+  return {
+    key: `V${n}${step}`, say: `Cuenta atrás: ${nums.join(', ')}. ¿Qué número viene ahora?`,
+    thanks: `Viene el ${ans}.`,
+    board: `<div class="prompt">🌋</div><div class="seq pat">${nums.map(x => `<i>${x}</i>`).join('')}<i class="gap">❓</i></div>`,
+    opts: numOpts(ans, [-step, step, -2 * step, 2 * step]),
+    help: box => { box.innerHTML = `<p class="arrow">⬅️ −${step}</p>`; },
+    after: b => {
+      const g = b.querySelector('.gap');
+      if (g) { g.textContent = String(ans); g.className = 'res'; }
+      if (ans === 0) b.insertAdjacentHTML('beforeend', '<div class="eruption">🌋💥</div>');
+    },
+  };
+};
+
+const river = (lvl: number): Round => {
+  const step = [2, 5, 10, 10][lvl], max = [20, 50, 100, 200][lvl];
+  const n = rnd(1, Math.floor(max / step) - 3);
+  const nums = [n, n + 1, n + 2].map(k => k * step);
+  const ans = (n + 3) * step;
+  return {
+    key: `R${n}${step}`, say: `El Mosasaurus salta de ${step} en ${step}. ¿Dónde pisa ahora?`,
+    thanks: `Pisa en el ${ans}.`,
+    board: `<div class="prompt">🌊 <span class="mini inl">${dino(0)}</span> ➡️</div><div class="stones">${nums.map(x => `<b>${x}</b>`).join('')}<b class="gap">?</b></div>`,
+    opts: numOpts(ans, [step, -step, 2 * step, -2 * step]),
+    help: box => { box.innerHTML = `<p class="arrow">➡️ +${step}</p>`; },
+    after: b => { const g = b.querySelector('.gap'); if (g) { g.textContent = String(ans); g.className = 'res'; } },
+  };
+};
+
+function guessNumber() {
+  const g = { id: 'guess' };
+  const max = [20, 50, 100][lvlOf(g.id, 3)];
+  let n = 0, first = 0;
+  const round = (prev = 0) => {
+    let secret = rnd(1, max);
+    for (let i = 0; i < 12 && secret === prev; i++) secret = rnd(1, max);
+    let lo = 1, hi = max, wrong = false, mid = Math.floor((lo + hi) / 2);
+    screen('guess', `
+      <header><button class="round back" aria-label="Juegos">🎮</button>
+        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+        <button class="round speak" aria-label="Repetir">🔊</button></header>
+      <div class="board"><div class="prompt">🤔</div>
+        <div class="guess-range"><b class="lo">${lo}</b><span>→</span><b class="mid">${mid}</b><span>→</span><b class="hi">${hi}</b></div></div>
+      <div class="guess-btns"><button class="big down" aria-label="Menor o igual">🔽<small>MENOR</small></button>
+        <button class="big up" aria-label="Mayor">🔼<small>MAYOR</small></button></div>`);
+    const ask = () => say(`Pienso un número. ¿Es mayor que ${mid}? Si es mayor, toca arriba; si no, toca abajo.`);
+    tap('.back', menu);
+    tap('.speak', ask);
+    const choose = (up: boolean) => {
+      if (lo === hi) return;
+      const ok = secret > mid;
+      if (ok !== up) { wrong = true; tune([260, 220]); say(`¡Casi! Es ${ok ? 'mayor' : 'menor o igual'} que ${mid}.`); return; }
+      if (up) lo = mid + 1; else hi = mid;
+      tune([523, 659]);
+      if (lo === hi) {
+        el('.mid').textContent = String(lo);
+        el('.lo').textContent = String(lo);
+        el('.hi').textContent = String(lo);
+        say(`¡Es el ${lo}!`);
+        tune([523, 659, 784, 1047]);
+        el('.dots').children[n].classList.add('done');
+        if (!wrong) first++;
+        later(() => {
+          if (n + 1 < ROUND) return round(lo);
+          if (first >= 4) bump(g.id, 3);
+          reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+        }, 2200);
+      } else {
+        mid = Math.floor((lo + hi) / 2);
+        el('.mid').textContent = String(mid);
+        el('.lo').textContent = String(lo);
+        el('.hi').textContent = String(hi);
+        ask();
+      }
+    };
+    tap('.up', () => choose(true));
+    tap('.down', () => choose(false));
+    ask();
+  };
+  round();
+}
+
+const PARTS: [string, string, string, number][] = [
+  ['mitad', 'tarta', 'cake', 2], ['tercio', 'pizza', 'pizza', 3], ['cuarto', 'huevo', 'egg', 4],
+];
+const pieceHtml = (n: number, shape: string) => {
+  const bg = n === 2 ? 'linear-gradient(90deg,#ffd23f 50%,#fff 50%)'
+    : `conic-gradient(#ffd23f 0 ${360 / n}deg,#fff ${360 / n}deg 360deg)`;
+  return `<div class="piece ${shape}" style="background:${bg}"></div>`;
+};
+const parts = (lvl: number): Round => {
+  const idx = lvl === 0 ? 0 : lvl === 1 ? pick([0, 1]) : rnd(0, 2);
+  const [name, food, shape, n] = PARTS[idx];
+  const opts = shuffle(PARTS.map(([nm, , sh, k]) => ({ html: pieceHtml(k, sh), ok: k === n, say: `Esa es la ${nm}` })));
+  return {
+    key: `P${opts.map(o => o.say).join('')}`, say: `Esta ${food} está partida en ${n} partes iguales. ¿Cuál es la ${name}?`,
+    thanks: `La ${name} es una de ${n} partes.`,
+    board: `<div class="prompt">🍰</div><div class="big-piece">${pieceHtml(n, shape)}</div>`, opts,
+  };
+};
+
+const DAYS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+const calendar = (lvl: number): Round => {
+  const months = lvl >= 2, arr = months ? MONTHS : DAYS;
+  const i = rnd(0, arr.length - 1), next = lvl === 0 || Math.random() < .5;
+  const j = next ? (i + 1) % arr.length : (i - 1 + arr.length) % arr.length;
+  const ans = arr[j];
+  const opts = shuffle([ans, ...sample(arr.filter(x => x !== ans), 2)])
+    .map(v => ({ html: `<b class="chip">${v}</b>`, ok: v === ans, say: v }));
+  return {
+    key: `C${months ? 'm' : 'd'}${i}${next}`, say: `¿Qué ${months ? 'mes' : 'día'} viene ${next ? 'después' : 'antes'} del ${arr[i]}?`,
+    thanks: `Es ${ans}.`,
+    board: `<div class="prompt">${months ? '📅' : '🗓️'} ${next ? '➡️' : '⬅️'}</div><div class="cal-row">${arr.map((v, k) => `<b class="chip ${k === i ? 'hl' : ''}">${v}</b>`).join('')}</div>`,
+    opts,
+  };
+};
+
+const timeWords = (h: number, m: number) => h === 1 ? `la una${m ? ` y ${m}` : ''}` : `las ${h}${m ? ` y ${m}` : ''}`;
+const elapsed = (lvl: number): Round => {
+  if (lvl === 3) {
+    const h = rnd(0, 23);
+    const name = h < 12 ? 'mañana' : h < 20 ? 'tarde' : 'noche';
+    const opts = shuffle([['🌅', 'mañana'], ['☀️', 'tarde'], ['🌙', 'noche']].map(([e, nm]) =>
+      ({ html: `<span class="em">${e}</span><small>${nm}</small>`, ok: nm === name, say: `Es de ${nm}` })));
+    return { key: `T${name}${h}`, say: `Son las ${h}. ¿Es de mañana, tarde o noche?`, thanks: `Es de ${name}.`,
+      board: `<div class="prompt">🕒</div><div class="digital">${fmt(h, 0)}</div>`, opts };
+  }
+  const h = rnd(1, 12), dur = [1, 2, 3, 2][lvl], m = lvl === 0 ? 0 : pick([0, 30]);
+  const end = ((h - 1 + dur) % 12) + 1, ans = fmt(end, m);
+  const cand = new Set<string>([ans]);
+  for (const d of [1, -1, 2, -2]) cand.add(fmt((((h - 1 + dur + d) % 12) + 12) % 12 + 1, m));
+  cand.delete(ans);
+  const wrong = sample([...cand], 2);
+  return {
+    key: `E${h}${dur}${m}`, say: `Empieza a ${timeWords(h, m)} y dura ${dur} ${dur === 1 ? 'hora' : 'horas'}. ¿A qué hora acaba?`,
+    thanks: `Acaba a ${timeWords(end, m)}.`,
+    board: `<div class="prompt">🕒➡️</div><div class="digital">${fmt(h, m)} + ${dur}h</div>`,
+    opts: shuffle([ans, ...wrong]).map(t => ({ html: t, ok: t === ans, say: `Son las ${t}` })),
+  };
+};
+
+const symmetry = (lvl: number): Round => {
+  const a = pick(ALL);
+  const pool = lvl >= 2 ? ALL.filter(i => i !== a && SPECIES[i].habitat === SPECIES[a].habitat) : ALL.filter(i => i !== a);
+  const ids = shuffle([a, ...sample(pool, 2)]);
+  const right = (i: number) => `<svg viewBox="100 0 100 150" aria-hidden="true">${SPECIES[i].art}</svg>`;
+  return {
+    key: `Y${ids.join()}`, say: 'A este dino le falta la mitad. ¿Qué parte le pones?', thanks: `Es un ${SPECIES[a].name}.`,
+    board: `<div class="prompt">🧩</div><div class="half"><svg viewBox="0 0 100 150" aria-hidden="true">${SPECIES[a].art}</svg></div><div class="half-line"></div>`,
+    opts: ids.map(i => ({ html: right(i), ok: i === a, say: `Es un ${SPECIES[i].name}` })),
+    after: b => { const h = b.querySelector('.half'); if (h) h.innerHTML = dino(a); },
+  };
+};
+
+const charts = (lvl: number): Round => {
+  const count = lvl === 0 ? 2 : 3;
+  const ids = sample(ALL, count);
+  const amounts = ids.map(() => rnd(1, lvl === 0 ? 4 : 6));
+  if (lvl >= 2) while (new Set(amounts).size < count) amounts[rnd(0, count - 1)] = rnd(1, 6);
+  const board = `<div class="prompt">📊</div><div class="chart">${ids.map((id, i) =>
+    `<div class="chart-row"><span class="mini">${dino(id)}</span><span class="bar-squares">${'■'.repeat(amounts[i])}</span></div>`).join('')}</div>`;
+  if (lvl >= 2 && Math.random() < .5) {
+    const target = amounts.indexOf(Math.max(...amounts));
+    return {
+      key: `G${ids.join()}${amounts.join()}más`, say: '¿De cuál hay más?', thanks: `Hay más ${SPECIES[ids[target]].name}.`,
+      board, opts: shuffle(ids.map((id, i) => ({ html: `<span class="mini">${dino(id)}</span>`, ok: i === target, say: `Ese es el ${SPECIES[id].name}` }))),
+    };
+  }
+  const idx = rnd(0, count - 1), ans = amounts[idx];
+  return {
+    key: `G${ids.join()}${amounts.join()}${idx}`, say: `¿Cuántos ${SPECIES[ids[idx]].name} hay?`, thanks: `Hay ${ans}.`,
+    board, opts: numOpts(ans, [-1, 1, 2, -2]),
+  };
+};
 /* ---------- Menú ---------- */
 export const GAMES: Game[] = [
   { id: 'whois', name: '¿Quién es?', icon: '🔦', color: '#ffd45c', levels: 3, round: whois },
@@ -812,6 +1013,15 @@ export const GAMES: Game[] = [
   { id: 'ssum', name: 'Rasca y suma', icon: '➕', color: '#ffb199', start: () => runScratch('ssum', 4, ssum) },
   { id: 'ssub', name: 'Rasca y resta', icon: '➖', color: '#ffc9b1', start: () => runScratch('ssub', 4, ssub) },
   { id: 'care', name: 'Mi dino', icon: '🛁', color: '#7ee0a0', start: care },
+  { id: 'build', name: 'Construye el número', icon: '🧱', color: '#a8dc7a', levels: 4, round: buildNumber },
+  { id: 'volcano', name: 'Cuenta atrás del volcán', icon: '🌋', color: '#ff9a62', levels: 4, round: volcano },
+  { id: 'river', name: 'Saltos por las piedras', icon: '🌊', color: '#8cc4ff', levels: 4, round: river },
+  { id: 'guess', name: 'Adivina mi número', icon: '🤔', color: '#c7a6ff', levels: 3, start: guessNumber },
+  { id: 'parts', name: 'Partes iguales', icon: '🍰', color: '#ffd45c', levels: 3, round: parts },
+  { id: 'calendar', name: 'Calendario', icon: '🗓️', color: '#8fd66b', levels: 4, round: calendar },
+  { id: 'elapsed', name: 'Horas que pasan', icon: '⏰', color: '#ffb3c7', levels: 4, round: elapsed },
+  { id: 'symmetry', name: 'Simetría de dino', icon: '🧩', color: '#79b8ff', levels: 3, round: symmetry },
+  { id: 'charts', name: 'Gráficos de dinos', icon: '📊', color: '#e8c07d', levels: 4, round: charts },
 ];
 
 export function menu() {

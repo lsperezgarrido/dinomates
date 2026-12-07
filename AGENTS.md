@@ -91,5 +91,6 @@ dos veces (el service worker se activa en la segunda).
 - Probar en un móvil real: tacto, voz, micrófono y la instalación de la PWA.
 - Sonidos o voz grabados en casa para sustituir a los sintéticos (la zona de padres ya graba hasta 3 felicitaciones).
 - Más juegos de rascar (reloj, esqueleto que se completa) y más complementos si se agotan los 8.
-- Ideas pendientes: secuencias temporales (primero/después), subitizar cantidades (dados), emociones con contexto
-  y un juego de espacio (arriba/abajo, dentro/fuera).
+- Ya añadidos en la primera tanda de matemáticas: construir números con bloques, cuenta atrás del volcán,
+  saltos de 2/5/10, adivina mi número, partes iguales, calendario, horas que pasan, simetría y gráficos sencillos.
+- Ideas pendientes: subitizar cantidades (dados), emociones con contexto y un juego de espacio (arriba/abajo, dentro/fuera).
