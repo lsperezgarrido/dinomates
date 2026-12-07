@@ -40,7 +40,7 @@
     <div class="hero">${Oe()}</div>
     <div class="row"><button class="big play" aria-label="Cuentas">▶</button>
       <button class="big games" aria-label="Juegos">🎮</button></div>
-    <button class="parents" aria-label="Zona de padres: mantener pulsado">⚙️</button>`),z(`.hero`,()=>{O(N.p.hero),E(`¡Soy ${C[N.p.hero].name}!`)}),z(`.play`,()=>{D([523,659,784]),E(`¡Hola! ¡Vamos a hacer cuentas!`),$()}),z(`.games`,()=>{D([659,784,1047]),E(`¡A jugar!`),Q()});let e=R(`.parents`),t=0;e.onpointerdown=()=>t=window.setTimeout(Mt,2e3),e.onpointerup=e.onpointerleave=e.onpointercancel=()=>clearTimeout(t),e.oncontextmenu=e=>e.preventDefault()}function $(){let e=N.p;L(`map`,`
+    <button class="parents" aria-label="Zona de padres: mantener pulsado">⚙️</button>`),z(`.hero`,()=>{O(N.p.hero),E(`¡Soy ${C[N.p.hero].name}!`)}),z(`.play`,()=>{D([523,659,784]),E(`¡Hola! ¡Vamos a hacer cuentas!`),$()}),z(`.games`,()=>{D([659,784,1047]),E(`¡A jugar!`),Q()});let e=R(`.parents`),t=0,n={x:0,y:0},r=()=>{clearTimeout(t),t=0};e.onpointerdown=e=>{r(),n={x:e.clientX,y:e.clientY},t=window.setTimeout(Mt,2e3)},e.onpointermove=e=>{t&&Math.hypot(e.clientX-n.x,e.clientY-n.y)>60&&r()},e.onpointerup=e.onpointercancel=r,e.oncontextmenu=e=>e.preventDefault()}function $(){let e=N.p;L(`map`,`
     <header><button class="round back" aria-label="Inicio">🏠</button>
     <button class="round album" aria-label="Mis dinosaurios"><span class="mini">${w(e.hero)}</span> ${P()}</button></header>
     <ol>${u.map((t,n)=>{let r=n<e.unlocked,i=e.stars[n]??0;return`<li><button class="level ${r?``:`locked`}" data-i="${n}" style="--c:${t.color}" aria-label="${t.name}">
