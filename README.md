@@ -28,6 +28,8 @@ el progreso, se desbloquean todos los niveles y se puede borrar el progreso.
 - `src/style.css`: todos los estilos
 
 ## Juegos (botón 🎮 de la pantalla de inicio)
+El menú 🎮 agrupa los juegos por categorías: 🌟 Todos, 🦕 Dinos, 🔢 Números, 🔤 Letras, ⛏️ Rascar y 🎨 Libre.
+
 52 juegos: ¿Quién es?, Casa y comida, Parejas, Tamaños, Mayor o menor, Antes y después, Pares e impares,
 Dobles y mitades, Patrones, Reloj, Pon la hora, Monedas, Letras, Colores y emociones, Formas, Empieza igual,
 Fósiles, Excava y encuentra, Rasca y cuenta, Rasca y suma, Rasca y resta, Mi dino, Construye el número,

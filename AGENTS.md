@@ -59,6 +59,8 @@ opcionalmente `help`, `after`, `setup`, `thanks`. El motor `runQuiz` ya gestiona
 nivel. Para rascar tierra, usar `runScratch` + `dirt()`; los juegos con pantalla propia (memoria, reloj, fósiles,
 cuidar) llevan `start`. Los juegos con `start` no usan `state.p.gl` automáticamente: si tienen niveles, los suben
 ellos con `bump(id, max)`.
+Al añadir un juego, añadirlo también al conjunto correspondiente de `CATS` en `games.ts` (si no, solo aparecerá
+en la categoría 🌟 Todos): 🦕 dinos, 🔢 números, 🔤 letras, ⛏️ rascar o 🎨 libre.
 
 **Un nivel de cuentas** (`questions.ts`): **añadir siempre al final** de `LEVELS`. El progreso guardado usa la posición
 del nivel; reordenar rompe el avance de quien ya juega. Ahora hay 17 niveles, y `unlocked` guarda cuántos hay
@@ -80,6 +82,10 @@ desbloqueados (empieza en 1), así que subir el total no rompe partidas antiguas
 - **Memoria de colores:** cada color debe decirse en voz alta además de iluminarse; solo iluminar es confuso.
 - **Rimas:** las opciones van solo con dibujo, sin texto, y la voz enumera las opciones antes de elegir.
 - **Mi nombre:** si `childName` está vacío, pedir el nombre en la propia pantalla antes de empezar; no usar "Dino".
+- **Botón de ayuda:** todos los 💡 usan `.hint hint2`, viven fuera de `.arena` y se alinean a la derecha. No volver
+  a meterlos dentro del arena ni crear variantes nuevas.
+- **Rompecabezas:** el arte se recorta a su `getBBox` y el grid usa `--rows` con proporción dinámica; así las piezas
+  de las esquinas no salen casi vacías.
 - **Rugidos:** los sonidos son sintéticos e inventados y **no se parecen a los reales**; el juego "Rugidos" se retiró porque
   confundía al niño. Siguen sonando en la ficha, el premio y los fósiles. No presentarlos como sonidos reales.
 - **Exactitud:** Mosasaurus, Plesiosaurio, Pteranodon, Megalodón, Dimetrodon, Mamut y otros no son dinosaurios; las fichas
