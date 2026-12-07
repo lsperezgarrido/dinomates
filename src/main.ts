@@ -18,26 +18,47 @@ function home() {
     <div class="hero">${heroSvg()}</div>
     <div class="row"><button class="big play" aria-label="Cuentas">▶</button>
       <button class="big games" aria-label="Juegos">🎮</button></div>
-    <button class="parents" aria-label="Zona de padres: mantener pulsado">⚙️</button>`);
+    <div class="gear-row"><button class="parents" aria-label="Zona de padres: mantener pulsado">⚙️</button></div>`);
   tap('.hero', () => { roar(state.p.hero); say(`¡Soy ${SPECIES[state.p.hero].name}!`); });
   tap('.play', () => { tune([523, 659, 784]); say('¡Hola! ¡Vamos a hacer cuentas!'); map(); });
   tap('.games', () => { tune([659, 784, 1047]); say('¡A jugar!'); menu(); });
-  // Mantener pulsado 2 s. El dedo nunca está quieto: un deslizamiento mínimo provoca
-  // pointercancel/pointerleave y cancelaba la pulsación. Por eso solo se cancela al soltar
-  // o si el dedo se aleja de verdad del botón.
+  // Zona de padres: mantener pulsado el engranaje 2 s (o 5 toques rápidos).
+  // Se usan eventos touch, no pointer: en Android el long-press sobre un botón dispara
+  // pointercancel (es el propio navegador iniciando la selección) y mataba el temporizador.
   const gear = el('.parents');
-  let hold = 0, from = { x: 0, y: 0 };
-  const stop = () => { clearTimeout(hold); hold = 0; };
-  gear.onpointerdown = e => {
+  let hold = 0, from = { x: 0, y: 0 }, taps = 0, tapTimer = 0;
+  const stop = () => {
+    clearTimeout(hold); hold = 0;
+    gear.classList.remove('pressing');
+  };
+  const begin = (x: number, y: number) => {
     stop();
-    from = { x: e.clientX, y: e.clientY };
-    hold = window.setTimeout(parents, 2000);
+    from = { x, y };
+    gear.classList.add('pressing');
+    hold = window.setTimeout(() => { stop(); parents(); }, 2000);
   };
-  gear.onpointermove = e => {
-    if (!hold) return;
-    if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > 60) stop();
+  const moved = (x: number, y: number) => {
+    if (hold && Math.hypot(x - from.x, y - from.y) > 60) stop();
   };
-  gear.onpointerup = gear.onpointercancel = stop;
+  // Salida alternativa si el long-press no va bien en algún móvil
+  const quick = () => {
+    clearTimeout(tapTimer);
+    tapTimer = window.setTimeout(() => (taps = 0), 3000);
+    if (++taps >= 5) { taps = 0; clearTimeout(tapTimer); parents(); }
+  };
+  gear.ontouchstart = e => {
+    e.preventDefault();
+    const t = e.touches[0];
+    if (t) begin(t.clientX, t.clientY);
+  };
+  gear.ontouchmove = e => {
+    const t = e.touches[0];
+    if (t) moved(t.clientX, t.clientY);
+  };
+  gear.ontouchend = e => { e.preventDefault(); stop(); quick(); };
+  gear.ontouchcancel = stop;
+  gear.onpointerdown = e => { if (e.pointerType !== 'touch') begin(e.clientX, e.clientY); };
+  gear.onpointerup = e => { if (e.pointerType !== 'touch') { stop(); quick(); } };
   gear.oncontextmenu = e => e.preventDefault();
 }
 
