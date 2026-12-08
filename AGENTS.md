@@ -36,7 +36,7 @@ en un móvil Android**. Todo el texto de la interfaz y de la voz está en **espa
 - **Botones grandes** (mínimo ~60 px) y manejo táctil; nada de teclado.
 - **Sin anuncios, enlaces externos ni compras.** Todo funciona sin conexión.
 - Cada ronda terminada da un premio y una merienda. Mientras queden animales, el premio es uno nuevo
-  (`state.p.stickers++` en `rewards.ts`); el primero (Mosasaurus) viene de regalo y hay 100 en total. Con la colección
+  (`state.p.stickers++` en `rewards.ts`); el primero (Mosasaurus) viene de regalo y hay 110 en total. Con la colección
   completa, el premio pasa a ser uno de los 8 complementos extra (`state.p.gear++`): segunda colección para que el
   premio no se agote.
 - Los juegos suben de nivel solos: `state.p.gl[id]` sube cuando acierta 4 de 5 a la primera. Los padres pueden
@@ -50,7 +50,7 @@ El ojo se usa para colocar los complementos. Opcional: `OMNI` (dieta variada, no
 `WING` (medida con alas abiertas, no entra en "cuántos caben"). Añadir también una fila en `ROARS` de `audio.ts`
 **en la misma posición**: `roar(i)` usa el índice del animal, así que insertar uno en medio desplaza todos los
 rugidos posteriores. Dibujar mirando a la **derecha** en un `viewBox` de 200×150 y revisar el resultado renderizado,
-no solo el código. Los tamaños son enteros y aproximados. El total actual es de 100 animales, y `BASE` + `EXTRA` y
+no solo el código. Los tamaños son enteros y aproximados. El total actual es de 110 animales, y `BASE` + `EXTRA` y
 `META` deben seguir teniendo la misma longitud.
 
 **Un juego con burbujas** (`games.ts`): escribir `(lvl) => Round` y añadirlo a `GAMES` con `levels`. `Round` lleva
