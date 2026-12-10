@@ -15,14 +15,14 @@ Juego de cuentas y dinosaurios para el móvil que no exige leer: cada pregunta s
    - iPhone (Safari): Compartir > Añadir a pantalla de inicio.
 
 ## Zona de padres
-En la pantalla de inicio, mantén pulsado ⚙️ durante 2 segundos. Desde ahí se elige la voz del móvil y el tono,
+En la pantalla de inicio, mantén pulsado ⚙️ durante 2 segundos (o toca el engranaje 5 veces seguidas). Desde ahí se elige la voz del móvil y el tono,
 se graban hasta 3 felicitaciones, se consulta el progreso de las cuentas, se sube o baja el nivel de cada juego,
 se ve un informe con lo más jugado y niveles sugeridos, se ajusta el límite de tiempo suave, se descarga, copia y
 restaura el progreso (para seguir en otro móvil), se desbloquean todos los niveles y se puede borrar el progreso.
 
 ## Dónde tocar
 - `src/questions.ts`: niveles y dificultad de las cuentas (17 niveles; al añadir uno, siempre al final)
-- `src/games.ts`: menú 🎮 y los 22 juegos
+- `src/games.ts`: menú 🎮 y los 52 juegos
 - `src/dino.ts`: dibujos y datos de los 110 animales
 - `src/main.ts`: pantallas, cuentas, álbum, ficha y zona de padres
 - `src/style.css`: todos los estilos
@@ -40,8 +40,9 @@ Palmas y sílabas, Rimas con dibujo, Aventura de Mosasaurus, Misión del día, M
 Mi dino crece, Colorear, Laberintos, Memoria de colores y Dos jugadores.
 
 Los juegos de preguntas tienen 3 o 4 niveles que suben solos al acertar 4 de 5 a la primera. Parejas, Pon la hora,
-Adivina mi número, Excava y encuentra, Rasca y cuenta, Rasca y suma y Rasca y resta también tienen niveles internos.
-Fósiles (3 huesos por ronda) y Mi dino (juego libre) no tienen niveles.
+Adivina mi número, Excava y encuentra, Rasca y cuenta, Rasca y suma, Rasca y resta, Laberintos y Memoria de colores
+también tienen niveles internos que gestionan ellos mismos. Fósiles (3 huesos por ronda) y Mi dino (juego libre) no
+tienen niveles.
 
 Cada ronda de 5 preguntas da un premio (un dinosaurio nuevo) y una merienda para contar de 1 en 1, 2, 5, 10 o 100.
 El primero (Mosasaurus) viene de regalo. Cuando ya están los 110, empieza la segunda colección: 8 complementos

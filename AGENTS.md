@@ -47,9 +47,10 @@ en un móvil Android**. Todo el texto de la interfaz y de la voz está en **espa
 **Un animal** (`dino.ts`): añadir una entrada a `EXTRA` (o `BASE`) con `name`, `habitat`, `meat` y `art`, y **la fila
 correspondiente en el mismo orden en `META`**: `[tamaño en m, curiosidad, [x, y] del ojo, nombre de color o '', color hex]`.
 El ojo se usa para colocar los complementos. Opcional: `OMNI` (dieta variada, no se pregunta "¿qué come?") y
-`WING` (medida con alas abiertas, no entra en "cuántos caben"). Añadir también una fila en `ROARS` de `audio.ts`
-**en la misma posición**: `roar(i)` usa el índice del animal, así que insertar uno en medio desplaza todos los
-rugidos posteriores. Dibujar mirando a la **derecha** en un `viewBox` de 200×150 y revisar el resultado renderizado,
+`WING` (medida con alas abiertas, no entra en "cuántos caben"). Los rugidos van en `ROARS` de `audio.ts`, por
+posición: los 43 primeros son propios de cada especie; el resto se genera automáticamente hasta 120 para que
+`roar(i)` nunca dé la vuelta. Si añades un animal **con su rugido propio**, pon su fila en `ROARS` en su posición y
+sube el límite del bucle o quítalo cuando ya no falten filas. Dibujar mirando a la **derecha** en un `viewBox` de 200×150 y revisar el resultado renderizado,
 no solo el código. Los tamaños son enteros y aproximados. El total actual es de 110 animales, y `BASE` + `EXTRA` y
 `META` deben seguir teniendo la misma longitud.
 
@@ -76,6 +77,9 @@ desbloqueados (empieza en 1), así que subir el total no rompe partidas antiguas
   recupera el progreso anterior.
 - **Botón atrás de Android:** `core.ts` mete una entrada en el historial al salir del inicio y, al pulsar atrás, hace clic
   en `.back` (o `.next` en el premio). Toda pantalla nueva que no sea el inicio debe tener un `.back`.
+- **Zona de padres:** se abre manteniendo pulsado ⚙️ 2 s en el inicio, **o tocándolo 5 veces seguidas** (salida
+  alternativa por si el long-press falla en algún móvil). El engranaje va en el flujo, a ~40-50 px del borde:
+  pegado al borde inferior Android se lo queda la barra de gestos y el toque nunca llega al navegador.
 - **Voz:** usa `speechSynthesis` con la voz del móvil y el tono subido (parámetro de padres). Cada `say()` cancela
   la anterior. En escritorio sin voces en español no suena nada: no es un fallo.
 - **`later()` en vez de `setTimeout`** para pasar de pregunta: `screen()` cancela los temporizadores al cambiar de pantalla.
@@ -114,7 +118,7 @@ dos veces (el service worker se activa en la segunda).
 ## Pendiente / ideas
 - Probar en un móvil real: tacto, voz, micrófono y la instalación de la PWA.
 - Sonidos o voz grabados en casa para sustituir a los sintéticos (la zona de padres ya graba hasta 3 felicitaciones).
-- Más juegos de rascar (reloj, esqueleto que se completa) y más complementos si se agotan los 8.
+- Más juegos de rascar y más complementos si se agotan los 8 (reloj y esqueleto ya están).
 - Primera tanda ya añadida: construir números con bloques, cuenta atrás del volcán, saltos de 2/5/10, adivina mi número,
   partes iguales, calendario, horas que pasan, simetría y gráficos sencillos.
 - Segunda tanda ya añadida: rompecabezas, esqueleto, incubadora, línea del tiempo, comparaciones con niños/coches/autobuses,
