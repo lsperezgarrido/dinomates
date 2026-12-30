@@ -1,38 +1,51 @@
 let ctx: AudioContext | undefined;
-export const voice = { name: '', pitch: 1.6, clips: [] as string[] };
+export const voice = { name: '', pitch: 1.6, clips: [] as string[], volume: 1, muted: false };
+const level = () => (voice.muted ? 0 : Math.max(0, Math.min(1, voice.volume)));
+// Lo que dice la voz también queda escrito en una región en vivo: sirve para
+// lectores de pantalla y para un adulto que quiera leer la pregunta.
+const announce = (text: string) => {
+  const live = document.getElementById('live');
+  if (live) live.textContent = text;
+};
+export const hush = () => { if ('speechSynthesis' in window) speechSynthesis.cancel(); };
 
 export const spanishVoices = () =>
   'speechSynthesis' in window ? speechSynthesis.getVoices().filter(v => v.lang.toLowerCase().startsWith('es')) : [];
 
 export function say(text: string) {
-  if (!('speechSynthesis' in window)) return;
+  announce(text);
+  if (!('speechSynthesis' in window) || level() === 0) { hush(); return; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   const list = spanishVoices();
   u.lang = 'es-ES';
   u.voice = list.find(v => v.name === voice.name)
     ?? list.find(v => v.lang.replace('_', '-') === 'es-ES') ?? null;
-  u.rate = 1; u.pitch = voice.pitch;
+  u.rate = 1; u.pitch = voice.pitch; u.volume = level();
   speechSynthesis.speak(u);
 }
 
 // Felicitación: si hay grabaciones de casa, suenan en lugar de la voz del móvil
 export function cheer(text: string) {
+  announce(text);
   const clips = voice.clips.filter(Boolean);
-  if (!clips.length) return say(text);
-  if ('speechSynthesis' in window) speechSynthesis.cancel();
-  new Audio(clips[Math.floor(Math.random() * clips.length)]).play().catch(() => say(text));
+  if (!clips.length || level() === 0) return say(text);
+  hush();
+  const clip = new Audio(clips[Math.floor(Math.random() * clips.length)]);
+  clip.volume = level();
+  clip.play().catch(() => say(text));
 }
 
 const audio = () => { ctx ??= new AudioContext(); void ctx.resume(); return ctx; };
 
 function sound(type: OscillatorType, from: number, to: number, at: number, length: number, volume: number) {
+  if (level() === 0) return;
   try {
     const c = audio();
     const o = c.createOscillator(), g = c.createGain(), t = c.currentTime + at;
     o.type = type;
     o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + length);
-    g.gain.setValueAtTime(volume, t); g.gain.exponentialRampToValueAtTime(0.001, t + length);
+    g.gain.setValueAtTime(volume * level(), t); g.gain.exponentialRampToValueAtTime(0.001, t + length);
     o.connect(g).connect(c.destination); o.start(t); o.stop(t + length + 0.01);
   } catch { /* sin sonido */ }
 }
@@ -99,6 +112,7 @@ for (let i = ROARS.length; i < 120; i++) {
 }
 
 export function roar(i = 1) {
+  if (level() === 0) return;
   try {
     const c = audio(), p = ROARS[i % ROARS.length];
     for (let k = 0; k < (p.rep ?? 1); k++) {
@@ -108,7 +122,7 @@ export function roar(i = 1) {
       o.frequency.setValueAtTime(p.f0, t); o.frequency.exponentialRampToValueAtTime(p.f1, t + p.dur);
       lfo.frequency.value = 17; lg.gain.value = p.wob;
       lfo.connect(lg).connect(o.frequency);
-      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.06);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16 * level(), t + 0.06);
       g.gain.exponentialRampToValueAtTime(0.001, t + p.dur);
       o.connect(g).connect(c.destination);
       o.start(t); lfo.start(t); o.stop(t + p.dur + 0.02); lfo.stop(t + p.dur + 0.02);
@@ -117,7 +131,7 @@ export function roar(i = 1) {
         for (let j = 0; j < n; j++) d[j] = Math.random() * 2 - 1;
         const src = c.createBufferSource(), f = c.createBiquadFilter(), ng = c.createGain();
         src.buffer = buf; f.type = 'lowpass'; f.frequency.value = 900;
-        ng.gain.setValueAtTime(p.noise, t); ng.gain.exponentialRampToValueAtTime(0.001, t + p.dur);
+        ng.gain.setValueAtTime(p.noise * level(), t); ng.gain.exponentialRampToValueAtTime(0.001, t + p.dur);
         src.connect(f).connect(ng).connect(c.destination); src.start(t);
       }
     }

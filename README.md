@@ -7,12 +7,21 @@ Juego de cuentas y dinosaurios para el móvil que no exige leer: cada pregunta s
     npm install
     npm run dev
 
+Para comprobar que ningún generador da preguntas imposibles (una única respuesta
+correcta, sin opciones repetidas) y que la copia de seguridad se sanea bien:
+
+    npm test
+
 ## Publicar e instalar en el móvil
 1. `npm run build` (genera la PWA en `dist/`; la carpeta `dist` ya viene generada).
 2. Sube la carpeta `dist` a un alojamiento con HTTPS (Netlify, Cloudflare Pages, GitHub Pages).
 3. Abre la dirección en el móvil:
    - Android (Chrome): menú ⋮ > Instalar aplicación / Añadir a pantalla de inicio.
    - iPhone (Safari): Compartir > Añadir a pantalla de inicio.
+
+## Sonido
+El botón 🔊 de la pantalla de inicio silencia todo al momento (voz, melodías y rugidos) y lo vuelve a
+activar. En la zona de padres se puede ajustar además el volumen.
 
 ## Zona de padres
 En la pantalla de inicio, mantén pulsado ⚙️ durante 2 segundos (o toca el engranaje 5 veces seguidas). Desde ahí se elige la voz del móvil y el tono,
@@ -27,6 +36,11 @@ restaura el progreso (para seguir en otro móvil), se desbloquean todos los nive
 - `src/main.ts`: pantallas, cuentas, álbum, ficha y zona de padres
 - `src/style.css`: todos los estilos
 
+## Hoy (botón 🌅 de la pantalla de inicio)
+Tres juegos recomendados para no tener que elegir entre los 52: uno para practicar lo que le cuesta,
+uno de sus favoritos y uno nuevo para él. La elección no cambia durante el día y los ya jugados se
+marcan con ✔. Desde ahí también se llega a todos los juegos con el botón 🎮.
+
 ## Juegos (botón 🎮 de la pantalla de inicio)
 El menú 🎮 agrupa los juegos por categorías: 🌟 Todos, 🦕 Dinos, 🔢 Números, 🔤 Letras, ⛏️ Rascar y 🎨 Libre.
 
@@ -39,7 +53,8 @@ Simetría de dino, Gráficos de dinos, Rompecabezas, Arma el esqueleto, Incubado
 Palmas y sílabas, Rimas con dibujo, Aventura de Mosasaurus, Misión del día, Mi museo, Tienda de complementos,
 Mi dino crece, Colorear, Laberintos, Memoria de colores y Dos jugadores.
 
-Los juegos de preguntas tienen 3 o 4 niveles que suben solos al acertar 4 de 5 a la primera. Parejas, Pon la hora,
+Los juegos de preguntas tienen 3 o 4 niveles que suben solos al acertar 4 de 5 a la primera y bajan
+un nivel tras dos rondas seguidas con 0 o 1 aciertos a la primera, para que no se atasque. Parejas, Pon la hora,
 Adivina mi número, Excava y encuentra, Rasca y cuenta, Rasca y suma, Rasca y resta, Laberintos y Memoria de colores
 también tienen niveles internos que gestionan ellos mismos. Fósiles (3 huesos por ronda) y Mi dino (juego libre) no
 tienen niveles.

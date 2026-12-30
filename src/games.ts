@@ -22,6 +22,25 @@ const sample = <T>(a: T[], n: number): T[] => shuffle([...a]).slice(0, n);
 const ALL = SPECIES.map((_, i) => i);
 const lvlOf = (id: string, max: number) => Math.min(state.p.gl[id] ?? 0, max - 1);
 const bump = (id: string, max: number) => { state.p.gl[id] = Math.min((state.p.gl[id] ?? 0) + 1, max - 1); save(state.p); };
+// Adaptatividad: con 4 o 5 aciertos a la primera el nivel sube (como siempre);
+// con 0 o 1 en dos rondas seguidas baja un nivel, para que no se atasque en
+// algo que aún le cuesta. Una ronda intermedia (2 o 3) rompe la racha, y bajar
+// exige dos rondas flojas seguidas para que el nivel no rebote arriba y abajo.
+// Los padres pueden seguir ajustándolo a mano en su zona.
+const adapt = (id: string, max: number, first: number) => {
+  if (max <= 1) return;
+  if (first >= 4) { state.p.struggle[id] = 0; bump(id, max); return; }
+  if (first <= 1) {
+    state.p.struggle[id] = (state.p.struggle[id] ?? 0) + 1;
+    if (state.p.struggle[id] >= 2) {
+      state.p.gl[id] = Math.max(0, lvlOf(id, max) - 1);
+      state.p.struggle[id] = 0;
+    }
+  } else state.p.struggle[id] = 0;
+  save(state.p);
+};
+// A dónde vuelve el botón 🎮 de cada juego: al menú, o a Hoy si se entró desde Hoy
+let exitTo: () => void = () => menu();
 const PRAISE = ['¡Yupi!', '¡Bieeen!', '¡Eres un crack!', '¡Toma ya!', '¡Genial!', '¡Muy bien!'];
 const numOpts = (ans: number, near: number[]): Opt[] => options(ans, near).map(v => ({ html: String(v), ok: v === ans }));
 const stars = (first: number) => (first >= ROUND ? 3 : first >= 3 ? 2 : 1);
@@ -37,16 +56,16 @@ function runQuiz(g: Game, n = 0, firstTry = 0, prev = '') {
   const slots = r.opts.length === 2 ? ['b3', 'b4'] : ['b0', 'b1', 'b2'];
   screen('game', `
     <header><button class="round back" aria-label="Juegos">🎮</button>
-      <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+      <div class="dots" aria-hidden="true">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
       <button class="round speak" aria-label="Repetir">🔊</button></header>
     <div class="board">${r.board}<div class="help"></div></div>
     <div class="arena ${world()}">${bubbles}
-      ${r.opts.map((o, i) => `<button class="bubble ${slots[i]}" data-i="${i}">${o.html}</button>`).join('')}
+      ${r.opts.map((o, i) => `<button class="bubble ${slots[i]}" data-i="${i}" aria-label="Respuesta ${i + 1}">${o.html}</button>`).join('')}
       ${heroHtml()}</div>${r.help ? '<button class="hint hint2" aria-label="Ayuda">💡</button>' : ''}`);
   const help = () => { const box = el('.help'); if (r.help && !box.childElementCount) r.help(box); };
   r.setup?.(el('.board'));
   say(r.say);
-  tap('.back', menu);
+  tap('.back', () => exitTo());
   tap('.speak', () => say(r.say));
   if (r.help) { tap('.hint', help); el('.hint').onpointerdown = e => e.stopPropagation(); }
 
@@ -72,10 +91,10 @@ function runQuiz(g: Game, n = 0, firstTry = 0, prev = '') {
     const score = firstTry + (mistakes === 0 ? 1 : 0);
     later(() => {
       if (n + 1 < ROUND) return runQuiz(g, n + 1, score, r.key);
-      if (score >= 4) bump(g.id, max);
+      adapt(g.id, max, score);
       if (g.id === 'money') { state.p.coins += stars(score); }
       save(state.p);
-      reward(stars(score), () => runQuiz(g), menu);
+      reward(stars(score), () => runQuiz(g), () => exitTo());
     }, 2400);
   };
   const items: Item[] = [...app.querySelectorAll<HTMLElement>('.bubble')]
@@ -317,13 +336,13 @@ function clockset() {
     }).join('');
     screen('clockset', `
       <header><button class="round back" aria-label="Juegos">🎮</button>
-        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+        <div class="dots" aria-hidden="true">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
         <button class="round speak" aria-label="Repetir">🔊</button></header>
       <div class="board"><div class="digital">${fmt(h, m)}</div></div>
       <div class="cbox">${clockSvg(12, 0, false)}${nums}</div>`);
     const instruction = `Pon ${p.text}.${m ? ' Primero la hora y luego los minutos.' : ''}`;
     say(instruction);
-    tap('.back', menu); tap('.speak', () => say(instruction));
+    tap('.back', () => exitTo()); tap('.speak', () => say(instruction));
     const hh = () => app.querySelector<SVGElement>('.hh')!.style, mh = () => app.querySelector<SVGElement>('.mh')!.style;
     tap('.cnum', b => {
       const k = Number(b.dataset.n);
@@ -343,8 +362,8 @@ function clockset() {
       if (mistakes === 0) first++;
       later(() => {
         if (++n < ROUND) return round(fmt(h, m));
-        if (first >= 4) bump(g.id, 4);
-        reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+        adapt(g.id, 4, first);
+        reward(stars(first), () => { n = 0; first = 0; round(); }, () => exitTo());
       }, 2600);
     });
   };
@@ -483,7 +502,7 @@ function memory() {
     <header><button class="round back" aria-label="Juegos">🎮</button></header>
     <div class="cards">${cards.map((c, i) => `<button class="card" data-i="${i}" aria-label="carta"><span class="cb">❓</span><span class="cf">${dino(c.id, c.sh ? 'shadow' : false)}</span></button>`).join('')}</div>`);
   say('Busca las parejas.');
-  tap('.back', menu);
+  tap('.back', () => exitTo());
   const btn = [...app.querySelectorAll<HTMLElement>('.card')];
   let open = -1, lock = false, moves = 0, found = 0;
   btn.forEach((b, i) => (b.onclick = () => {
@@ -500,8 +519,8 @@ function memory() {
     tune([523, 659, 784]); say(SPECIES[cards[i].id].name);
     if (++found === npairs) later(() => {
       const s = moves <= npairs + 2 ? 3 : moves <= npairs * 2 ? 2 : 1;
-      if (s >= 2) bump('memory', 4);
-      reward(s, memory, menu);
+      adapt('memory', 4, s >= 2 ? 4 : 0);
+      reward(s, memory, () => exitTo());
     }, 2200);
   }));
 }
@@ -513,14 +532,14 @@ function fossils() {
     const a = pick(ALL), sp = SPECIES[a];
     screen('digging', `
       <header><button class="round back" aria-label="Juegos">🎮</button>
-        <div class="dots">${[0, 1, 2].map(i => `<i class="${i < n ? 'done' : ''}">🦴</i>`).join('')}</div><span></span></header>
+        <div class="dots" aria-hidden="true">${[0, 1, 2].map(i => `<i class="${i < n ? 'done' : ''}">🦴</i>`).join('')}</div><span></span></header>
       <div class="dig"><div class="under">${dino(a, 'fossil')}</div><canvas></canvas></div>`);
     say('¡Rasca la tierra con el dedo! ¿Qué habrá escondido?');
-    tap('.back', menu);
+    tap('.back', () => exitTo());
     let done = false, tick = 0, nextTimer = 0;
     const goNext = () => {
       clearTimeout(nextTimer);
-      if (n < 3) dig(); else reward(3, () => { n = 0; dig(); }, menu);
+      if (n < 3) dig(); else reward(3, () => { n = 0; dig(); }, () => exitTo());
     };
     const reveal = () => {
       if (done) return;
@@ -548,9 +567,9 @@ function care() {
   screen('care', `
     <header><button class="round back" aria-label="Juegos">🎮</button><b class="hearts">🤍🤍🤍🤍🤍</b><span></span></header>
     <div class="arena stage ${world()}">${bubbles}<div class="pet"></div></div>
-    <div class="tools"><button class="big t-feed">${food}</button><button class="big t-bath">🛁</button><button class="big t-dress">👑</button></div>
+    <div class="tools"><button class="big t-feed" aria-label="Dar de comer">${food}</button><button class="big t-bath" aria-label="Bañar">🛁</button><button class="big t-dress" aria-label="Vestir con complementos">👑</button></div>
     <div class="tray"></div>`);
-  tap('.back', menu);
+  tap('.back', () => exitTo());
   const pet = el('.pet'), tray = el('.tray');
   const draw = () => { pet.innerHTML = i < 0 ? heroSvg() : wear(i, state.p.acc[i]); };
   draw();
@@ -565,7 +584,7 @@ function care() {
   const setHearts = () => { el('.hearts').textContent = '❤️'.repeat(hearts) + '🤍'.repeat(5 - hearts); };
   const modes: Record<string, () => void> = {
     feed() {
-      tray.innerHTML = Array(5).fill(`<button class="food2">${food}</button>`).join('');
+      tray.innerHTML = Array(5).fill(`<button class="food2" aria-label="Dar de comer">${food}</button>`).join('');
       say('¡Dale de comer!');
       tap('.food2', b => {
         if (full || b.classList.contains('eaten')) return;
@@ -604,13 +623,14 @@ function care() {
       // Solo los complementos desbloqueados: los 6 primeros y los ganados tras la colección
       const access = ACCESSORIES.slice(0, BASE_ACC + accOwned());
       const left = extraAcc() - accOwned();
-      tray.innerHTML = access.map(a => `<button class="acc2 ${(state.p.acc[i] ?? []).includes(a[0]) ? 'on' : ''}" data-e="${a[0]}">${a[0]}</button>`).join('')
+      tray.innerHTML = access.map(a => `<button class="acc2 ${(state.p.acc[i] ?? []).includes(a[0]) ? 'on' : ''}" data-e="${a[0]}" aria-label="Complemento ${a[0]}" aria-pressed="${(state.p.acc[i] ?? []).includes(a[0])}">${a[0]}</button>`).join('')
         + (left > 0 ? `<p class="arrow">🔒 ${left} más al terminar la colección</p>` : '');
       say('¡Elige qué ponerle!');
       tap('.acc2', b => {
         const e = b.dataset.e!, list = state.p.acc[i] ?? [];
         state.p.acc[i] = list.includes(e) ? list.filter(x => x !== e) : [...list, e];
-        b.classList.toggle('on'); save(state.p); draw(); tune([660, 880]); jump();
+        b.classList.toggle('on'); b.setAttribute('aria-pressed', String(b.classList.contains('on')));
+        save(state.p); draw(); tune([660, 880]); jump();
       });
     },
   };
@@ -659,11 +679,11 @@ function runScratch(id: string, levels: number, make: (lvl: number) => SRound, n
   let mistakes = 0, solved = false;
   screen('scratch', `
     <header><button class="round back" aria-label="Juegos">🎮</button>
-      <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+      <div class="dots" aria-hidden="true">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
       <button class="round speak" aria-label="Repetir">🔊</button></header>
     <div class="sc">${r.html}</div>`);
   say(r.say);
-  tap('.back', menu); tap('.speak', () => say(r.say));
+  tap('.back', () => exitTo()); tap('.speak', () => say(r.say));
   r.setup((ok, msg) => {
     if (solved) return;
     if (!ok) { mistakes++; tune([260, 220]); say(msg ?? '¡Casi! Prueba otra vez.'); return; }
@@ -674,8 +694,8 @@ function runScratch(id: string, levels: number, make: (lvl: number) => SRound, n
     const score = first + (mistakes === 0 ? 1 : 0);
     later(() => {
       if (n + 1 < ROUND) return runScratch(id, levels, make, n + 1, score, r.key);
-      if (score >= 4) bump(id, levels);
-      reward(stars(score), () => runScratch(id, levels, make), menu);
+      adapt(id, levels, score);
+      reward(stars(score), () => runScratch(id, levels, make), () => exitTo());
     }, 2800);
   });
 }
@@ -858,7 +878,7 @@ function guessNumber() {
     let lo = 1, hi = max, wrong = false, mid = Math.floor((lo + hi) / 2);
     screen('guess', `
       <header><button class="round back" aria-label="Juegos">🎮</button>
-        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+        <div class="dots" aria-hidden="true">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
         <button class="round speak" aria-label="Repetir">🔊</button></header>
       <div class="board"><div class="prompt">🤔</div>
         <div class="guess-range"><b class="lo">${lo}</b><span>→</span><b class="mid">${mid}</b><span>→</span><b class="hi">${hi}</b></div>
@@ -866,7 +886,7 @@ function guessNumber() {
       <div class="guess-btns"><button class="big down" aria-label="El número es menor o igual">🔽<span class="gbar down"><i></i><i></i><i></i></span></button>
         <button class="big up" aria-label="El número es mayor">🔼<span class="gbar up"><i></i><i></i><i></i></span></button></div>`);
     const ask = () => say(`Pienso un número. ¿Es mayor que ${mid}? Si es mayor, toca arriba; si no, toca abajo.`);
-    tap('.back', menu);
+    tap('.back', () => exitTo());
     tap('.speak', ask);
     const choose = (up: boolean) => {
       if (lo === hi) return;
@@ -884,8 +904,8 @@ function guessNumber() {
         if (!wrong) first++;
         later(() => {
           if (++n < ROUND) return round(lo);
-          if (first >= 4) bump(g.id, 3);
-          reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+          adapt(g.id, 3, first);
+          reward(stars(first), () => { n = 0; first = 0; round(); }, () => exitTo());
         }, 2200);
       } else {
         mid = Math.floor((lo + hi) / 2);
@@ -1024,7 +1044,7 @@ function puzzle() {
     let sel = -1, mistakes = 0;
     screen('puzzle', `
       <header><button class="round back" aria-label="Juegos">🎮</button>
-        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+        <div class="dots" aria-hidden="true">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
         <button class="round speak" aria-label="Repetir">🔊</button></header>
       <div class="puzzle-ref">${dino(a)}</div>
       <div class="puzzle-grid" style="--cols:${cols};--rows:${rows};aspect-ratio:${vw}/${vh}"></div>
@@ -1044,8 +1064,8 @@ function puzzle() {
       if (!mistakes) first++;
       later(() => {
         if (++n < ROUND) return round(a);
-        if (first >= 4) bump(g.id, 3);
-        reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+        adapt(g.id, 3, first);
+        reward(stars(first), () => { n = 0; first = 0; round(); }, () => exitTo());
       }, 2200);
     };
     const choose = (i: number) => {
@@ -1055,7 +1075,7 @@ function puzzle() {
       sel = -1; render(); tune([523, 660]);
       if (done()) finish();
     };
-    tap('.back', menu);
+    tap('.back', () => exitTo());
     tap('.speak', () => say('Toca dos piezas para cambiarlas. Forma el dino.'));
     tap('.hint', () => {
       const i = tiles.findIndex((v, k) => v !== k);
@@ -1080,7 +1100,7 @@ function skeleton() {
     const a = pick(ALL);
     screen('skeleton', `
       <header><button class="round back" aria-label="Juegos">🎮</button>
-        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🦴</i>`).join('')}</div>
+        <div class="dots" aria-hidden="true">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🦴</i>`).join('')}</div>
         <button class="round speak" aria-label="Repetir">🔊</button></header>
       <div class="skeleton-stage">
         <div class="sk-shape">${dino(a, 'fossil')}</div>
@@ -1089,7 +1109,7 @@ function skeleton() {
           style="left:${16 + (i % 3) * 32}%;top:${68 + Math.floor(i / 3) * 12}%">${pieces[i]}</button>`).join('')}
       </div>`);
     let drag: HTMLElement | null = null, offX = 0, offY = 0, placed = 0;
-    tap('.back', menu);
+    tap('.back', () => exitTo());
     tap('.speak', () => say('Arrastra cada hueso a su sitio.'));
     const stage = el('.skeleton-stage');
     const findSlot = (cx: number, cy: number) => [...app.querySelectorAll<HTMLElement>('.bone-slot')].find(s => {
@@ -1118,7 +1138,7 @@ function skeleton() {
       later(() => {
         if (++n < ROUND) return round();
         bump(g.id, 1);
-        reward(3, () => { n = 0; round(); }, menu);
+        reward(3, () => { n = 0; round(); }, () => exitTo());
       }, 2400);
     };
     stage.onpointerup = e => {
@@ -1149,7 +1169,7 @@ function incubator() {
     let taps = 0, hint = false;
     screen('incubator', `
       <header><button class="round back" aria-label="Juegos">🎮</button>
-        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+        <div class="dots" aria-hidden="true">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
         <button class="round speak" aria-label="Repetir">🔊</button></header>
       <div class="incu"><button class="egg-big" aria-label="Tocar huevo">🥚</button>
         <p class="incu-count"><b class="count">0</b> / ${t}</p></div>
@@ -1167,12 +1187,12 @@ function incubator() {
         if (!hint) first++;
         later(() => {
           if (++n < ROUND) return round();
-          if (first >= 4) bump(g.id, 4);
-          reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+          adapt(g.id, 4, first);
+          reward(stars(first), () => { n = 0; first = 0; round(); }, () => exitTo());
         }, 2400);
       }
     };
-    tap('.back', menu);
+    tap('.back', () => exitTo());
     tap('.speak', () => say(`Toca el huevo ${t} veces para que nazca.`));
     tap('.egg-big', hit);
     tap('.hint', () => { hint = true; taps = t - 1; hit(); });
@@ -1267,10 +1287,10 @@ function createDino() {
   const esc = (t: string) => t.replace(/[&<>"]/g, ch => `&#${ch.charCodeAt(0)};`);
   screen('creategallery', `
     <header><button class="round back" aria-label="Juegos">🎮</button><b>Mis dinos</b><span></span></header>
-    <div class="custom-grid">${state.p.custom.map(c => `<button class="custom-card" data-id="${c.id}" aria-label="${esc(c.name)}">
+    <div class="custom-grid">${state.p.custom.map(c => `<button class="custom-card" data-id="${esc(c.id)}" aria-label="${esc(c.name)}">
       ${customSvg(c)}<small>${esc(c.name)}</small></button>`).join('')}
       ${state.p.custom.length < 12 ? '<button class="custom-card custom-new" data-new="1" aria-label="Nuevo dino"><b>＋</b><small>Nuevo</small></button>' : ''}</div>`);
-  tap('.back', menu);
+  tap('.back', () => exitTo());
   tap('.custom-card', b => {
     if (b.hasAttribute('data-new')) return editDino(undefined, createDino);
     editDino(b.dataset.id, createDino);
@@ -1375,7 +1395,7 @@ function traceRound(glyph: string, label: string, dots: string, back: () => void
   }
   screen('trace', `
     <header><button class="round back" aria-label="Juegos">🎮</button>
-      <div class="dots">${dots}</div><button class="round speak" aria-label="Repetir">🔊</button></header>
+      <div class="dots" aria-hidden="true">${dots}</div><button class="round speak" aria-label="Repetir">🔊</button></header>
     <div class="glyph">${glyph}</div>
     <canvas class="trace-canvas"></canvas>
     <button class="hint hint2" aria-label="Ayuda">💡</button>`);
@@ -1440,14 +1460,14 @@ function tracing() {
     for (let i = 0; i < 12 && glyph === prev; i++) glyph = pick(pool);
     const label = /[0-9]/.test(glyph) ? `el número ${glyph}` : `la letra ${glyph}`;
     const dots = Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">✏️</i>`).join('');
-    traceRound(glyph, label, dots, menu, usedHint => {
+    traceRound(glyph, label, dots, () => exitTo(), usedHint => {
       say(`¡Muy bien! Has trazado ${label}.`); tune([523, 659, 784, 1047]);
       el('.dots').children[n].classList.add('done');
       if (!usedHint) first++;
       later(() => {
         if (++n < ROUND) return round(glyph);
-        if (first >= 4) bump(g.id, 4);
-        reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+        adapt(g.id, 4, first);
+        reward(stars(first), () => { n = 0; first = 0; round(); }, () => exitTo());
       }, 2200);
     });
   };
@@ -1458,30 +1478,31 @@ function myName() {
   let n = 0, first = 0;
   const round = () => {
     const name = state.p.childName.trim();
+    const esc = (t: string) => t.replace(/[&<>"]/g, ch => `&#${ch.charCodeAt(0)};`);
     const opts = shuffle([name, ...sample(['Luna', 'Marcos', 'Sara', 'Teo', 'Nora'], 2)]);
     const dots = Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">✏️</i>`).join('');
     screen('myname', `
       <header><button class="round back" aria-label="Juegos">🎮</button>
-        <div class="dots">${dots}</div><button class="round speak" aria-label="Repetir">🔊</button></header>
+        <div class="dots" aria-hidden="true">${dots}</div><button class="round speak" aria-label="Repetir">🔊</button></header>
       <div class="prompt">👶</div>
-      <div class="name-opts">${opts.map(v => `<button class="big name-opt" data-n="${v}">${v}</button>`).join('')}</div>`);
+      <div class="name-opts">${opts.map(v => `<button class="big name-opt" data-n="${esc(v)}">${esc(v)}</button>`).join('')}</div>`);
     const finish = (usedHint: boolean) => {
       say(`¡Muy bien! ${name}.`); el('.dots').children[n].classList.add('done');
       if (!usedHint) first++;
       later(() => {
         if (++n < ROUND) return round();
         if (first >= 4) bump(g.id, 1);
-        reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+        reward(stars(first), () => { n = 0; first = 0; round(); }, () => exitTo());
       }, 2200);
     };
-    tap('.back', menu);
+    tap('.back', () => exitTo());
     tap('.speak', () => say(`Toca tu nombre. Se dice ${name}.`));
     tap('.name-opt', b => {
       if (b.dataset.n !== name) { tune([260, 220]); say(`Ese no es. Prueba otro.`); return; }
       tune([523, 659]); say(`¡Sí! Te llamas ${name}.`);
       later(() => {
         const letter = (name[0] || 'D').toUpperCase(), glyph = GLYPHS[letter] ? letter : 'D';
-        traceRound(glyph, `la letra ${letter}`, dots, menu, finish);
+        traceRound(glyph, `la letra ${letter}`, dots, () => exitTo(), finish);
       }, 1600);
     });
     say(`Toca tu nombre. Se dice ${name}.`);
@@ -1493,7 +1514,7 @@ function myName() {
       <p class="fact">Escribe tu nombre con ayuda de un adulto.</p>
       <input class="cname myname-input" maxlength="12" placeholder="Tu nombre">
       <button class="big save-name" aria-label="Guardar">💾</button>`);
-    tap('.back', menu);
+    tap('.back', () => exitTo());
     tap('.save-name', () => {
       const v = el<HTMLInputElement>('.myname-input').value.trim();
       if (!v) return say('Escribe tu nombre.');
@@ -1563,7 +1584,7 @@ function adventure() {
     <div class="islands">${ISLANDS.map((it, i) => `<button class="island ${i <= p.adventure ? '' : 'locked'}" data-i="${i}">
       <b>${i <= p.adventure ? it.icon : '🔒'}</b><small>${i <= p.adventure ? it.name : 'Isla bloqueada'}</small></button>`).join('')}</div>
     <p class="fact">${p.adventure >= ISLANDS.length ? '¡Todas las islas completadas!' : 'Toca una isla y escucha su historia.'}</p>`);
-  tap('.back', menu);
+  tap('.back', () => exitTo());
   say(p.adventure >= ISLANDS.length ? '¡Has recorrido todas las islas!' : 'Toca una isla y escucha su historia.');
   tap('.island', b => {
     const i = Number(b.dataset.i);
@@ -1594,7 +1615,7 @@ function mission() {
       <p>${progress} / ${m.goal}</p>
       <p class="fact">${m.done ? '¡Misión cumplida! 🏅' : 'Completa la misión para ganar una pegatina.'}</p></div>
     <button class="big mission-play" aria-label="Jugar">▶</button>`);
-  tap('.back', menu);
+  tap('.back', () => exitTo());
   tap('.mission-play', () => launch(def.id));
   say(m.done ? `¡Misión cumplida! Ya tienes ${state.p.missionStars} pegatinas.` : `Misión de hoy: ${def.text}.`);
 }
@@ -1607,7 +1628,7 @@ function museum() {
     const ids = sample(pool, 5);
     screen('museumhall', `
       <header><button class="round back" aria-label="Juegos">🎮</button>
-        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🦴</i>`).join('')}</div>
+        <div class="dots" aria-hidden="true">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🦴</i>`).join('')}</div>
         <button class="round speak" aria-label="Repetir">🔊</button></header>
       <div class="museum">
         <div class="museum-rooms">${HOMES.map(h => `<div class="room" data-h="${h[0]}"><b>${h[1]}</b><small>${h[2]}</small></div>`).join('')}</div>
@@ -1616,7 +1637,7 @@ function museum() {
       </div>`);
     let drag: HTMLElement | null = null, offX = 0, offY = 0, placed = 0;
     const box = el('.museum-tray');
-    tap('.back', menu);
+    tap('.back', () => exitTo());
     tap('.speak', () => say('Arrastra cada dino a su sala: mar, tierra o cielo.'));
     box.onpointerdown = e => {
       const it = (e.target as HTMLElement).closest<HTMLElement>('.museum-item');
@@ -1642,7 +1663,7 @@ function museum() {
       el('.dots').children[n].classList.add('done');
       later(() => {
         if (++n < ROUND) return round();
-        reward(3, () => { n = 0; round(); }, menu);
+        reward(3, () => { n = 0; round(); }, () => exitTo());
       }, 2200);
     };
     box.onpointerup = e => {
@@ -1690,7 +1711,7 @@ function shop() {
     <header><button class="round back" aria-label="Juegos">🎮</button><b>Tienda</b><b class="shop-coins">🪙 ${state.p.coins}</b></header>
     <p class="fact">Gana monedas en el juego de Monedas y cómprale complementos a tu dino.</p>
     <div class="shop-list"></div>`);
-  tap('.back', menu);
+  tap('.back', () => exitTo());
   render();
   say(`Tienes ${state.p.coins} monedas. Cada complemento cuesta tres.`);
 }
@@ -1705,7 +1726,7 @@ function growing() {
     <div class="mission-bar"><i style="width:${Math.min(100, state.p.stickers / 8 * 100)}%"></i></div>
     <p class="fact">Cada ronda lo hace crecer. Llevas ${state.p.stickers} rondas.</p>
     <button class="big mission-play" aria-label="Jugar">▶</button>`);
-  tap('.back', menu);
+  tap('.back', () => exitTo());
   tap('.mission-play', () => launch('care'));
   say(stage === 0 ? 'Tu dino es un huevo. Termina rondas para que nazca.' : stage === 1 ? 'Tu dino ya es un bebé. Sigue jugando para que crezca.' : '¡Tu dino ya es adulto!');
 }function coloring() {
@@ -1722,7 +1743,7 @@ function growing() {
       <circle class="region" cx="152" cy="58" r="26" fill="#fff" stroke="#2f4858" stroke-width="4"/>
       <circle cx="158" cy="54" r="5" fill="#fff"/><circle cx="159" cy="54" r="2.5" fill="#213744"/>
     </svg>`);
-  tap('.back', menu);
+  tap('.back', () => exitTo());
   tap('.swatch', b => { selected = b.dataset.c!; app.querySelectorAll('.swatch').forEach(s => s.classList.remove('on')); b.classList.add('on'); tune([523, 659]); });
   const art = app.querySelector<SVGSVGElement>('.color-art')!;
   let painting = false;
@@ -1747,7 +1768,7 @@ function maze() {
     let cur = 0, mistakes = 0;
     screen('labyrinth', `
       <header><button class="round back" aria-label="Juegos">🎮</button>
-        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+        <div class="dots" aria-hidden="true">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
         <button class="round speak" aria-label="Repetir">🔊</button></header>
       <div class="maze">${Array.from({ length: 25 }, (_, i) =>
         `<i class="cell ${walls.includes(i) ? 'wall' : ''} ${i === 24 ? 'goal' : ''}">${i === 0 ? '🐊' : i === 24 ? '🥚' : ''}</i>`).join('')}</div>`);
@@ -1761,8 +1782,8 @@ function maze() {
       if (!mistakes) first++;
       later(() => {
         if (++n < ROUND) return round();
-        if (first >= 4) bump(g.id, 3);
-        reward(stars(first), () => { n = 0; first = 0; round(); }, menu);
+        adapt(g.id, 3, first);
+        reward(stars(first), () => { n = 0; first = 0; round(); }, () => exitTo());
       }, 2200);
     };
     const move = (e: PointerEvent) => {
@@ -1778,7 +1799,7 @@ function maze() {
     box.onpointerdown = e => { drawing = true; box.setPointerCapture(e.pointerId); move(e); };
     box.onpointermove = e => { if (drawing) move(e); };
     box.onpointerup = () => { drawing = false; };
-    tap('.back', menu);
+    tap('.back', () => exitTo());
     tap('.speak', () => say('Arrastra el Mosasaurus por el laberinto hasta el huevo.'));
     say('Arrastra el Mosasaurus por el laberinto hasta el huevo.');
   };
@@ -1794,7 +1815,7 @@ function simon() {
     input = 0;
     screen('simon', `
       <header><button class="round back" aria-label="Juegos">🎮</button>
-        <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🎵</i>`).join('')}</div>
+        <div class="dots" aria-hidden="true">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🎵</i>`).join('')}</div>
         <button class="round speak" aria-label="Repetir">🔊</button></header>
       <p class="prompt">👂 Escucha y repite</p>
       <div class="simon-pads">${F.map((_, k) => `<button class="pad p${k}" data-k="${k}" aria-label="Color ${k + 1}"></button>`).join('')}</div>`);
@@ -1815,7 +1836,7 @@ function simon() {
       flash(seq[i++]); later(playNext, 650);
     };
     later(playNext, 800);
-    tap('.back', menu);
+    tap('.back', () => exitTo());
     tap('.speak', () => { i = 0; playing = true; el('.prompt').textContent = '👂 Escucha y repite'; later(playNext, 500); });
     tap('.pad', b => {
       if (playing) return;
@@ -1829,7 +1850,7 @@ function simon() {
         say('¡Muy bien!'); el('.dots').children[n].classList.add('done');
         later(() => {
           if (++n < ROUND) return round();
-          bump(g.id, 1); reward(3, () => { n = 0; seq = []; round(); }, menu);
+          bump(g.id, 1); reward(3, () => { n = 0; seq = []; round(); }, () => exitTo());
         }, 1400);
       }
     });
@@ -1851,7 +1872,7 @@ function twoPlayers() {
       <div class="sum">${q.parts.map(p => /\d|\?/.test(p) ? `<i>${p}</i>` : `<em>${p}</em>`).join('')}</div>
       <div class="duo-opts" style="--pc:${bd}">${q.options.map(o => `<button class="big duo-opt" data-v="${o}">${o}</button>`).join('')}</div>`);
     say(`Jugador ${turn + 1}. ${q.say}`);
-    tap('.back', menu);
+    tap('.back', () => exitTo());
     tap('.duo-opt', b => {
       if (Number(b.dataset.v) === q.answer) { score[turn]++; tune([523, 659, 784]); say('¡Bien!'); }
       else { tune([260, 220]); say('Casi. Le toca al otro.'); }
@@ -1861,7 +1882,7 @@ function twoPlayers() {
         screen('duo', `<header><button class="round back" aria-label="Juegos">🎮</button><b>Dos jugadores</b><span></span></header>
           <p class="turn">${win}</p><p class="fact">P1 ${score[0]} — P2 ${score[1]}</p>
           <button class="big again" aria-label="Repetir">🔁</button>`);
-        tap('.back', menu);
+        tap('.back', () => exitTo());
         tap('.again', () => { turn = 0; score = [0, 0]; total = 0; round(); });
         say(win);
       } else later(round, 1300);
@@ -1924,23 +1945,24 @@ export const GAMES: Game[] = [
   { id: 'duo', name: 'Dos jugadores', icon: '🙋', color: '#c7a6ff', start: twoPlayers },
 ];
 
-const CATS: [string, string, Set<string> | null][] = [
-  ['all', '🌟', null],
-  ['dino', '🦕', new Set(['whois', 'where', 'memory', 'sizes', 'puzzle', 'skeleton', 'timeline', 'fit', 'chain', 'map', 'care', 'growing', 'museum'])],
-  ['num', '🔢', new Set(['compare', 'around', 'parity', 'double', 'pattern', 'clock', 'clockset', 'money', 'build', 'volcano', 'river', 'guess', 'parts', 'calendar', 'elapsed', 'symmetry', 'charts', 'incubator', 'duo'])],
-  ['abc', '🔤', new Set(['letters', 'colors', 'shapes', 'sounds', 'tracing', 'myname', 'claps', 'rhymes'])],
-  ['dig', '⛏️', new Set(['dig', 'sfind', 'scount', 'ssum', 'ssub'])],
-  ['free', '🎨', new Set(['create', 'adventure', 'mission', 'shop', 'color', 'maze', 'simon'])],
+const CATS: [string, string, Set<string> | null, string][] = [
+  ['all', '🌟', null, 'Todos los juegos'],
+  ['dino', '🦕', new Set(['whois', 'where', 'memory', 'sizes', 'puzzle', 'skeleton', 'timeline', 'fit', 'chain', 'map', 'care', 'growing', 'museum']), 'Dinosaurios'],
+  ['num', '🔢', new Set(['compare', 'around', 'parity', 'double', 'pattern', 'clock', 'clockset', 'money', 'build', 'volcano', 'river', 'guess', 'parts', 'calendar', 'elapsed', 'symmetry', 'charts', 'incubator', 'duo']), 'Números'],
+  ['abc', '🔤', new Set(['letters', 'colors', 'shapes', 'sounds', 'tracing', 'myname', 'claps', 'rhymes']), 'Letras'],
+  ['dig', '⛏️', new Set(['dig', 'sfind', 'scount', 'ssum', 'ssub']), 'Rascar'],
+  ['free', '🎨', new Set(['create', 'adventure', 'mission', 'shop', 'color', 'maze', 'simon']), 'Juego libre'],
 ];
 let activeCat = 'all';
 
 export function menu() {
+  exitTo = menu;
   const cat = CATS.find(c => c[0] === activeCat) ?? CATS[0];
   const list = GAMES.map((g, i) => ({ g, i })).filter(({ g }) => !cat[2] || cat[2].has(g.id));
   screen('map menu', `
     <header><button class="round back" aria-label="Inicio">🏠</button></header>
-    <div class="cats">${CATS.map(([id, icon]) =>
-      `<button class="cat ${id === activeCat ? 'on' : ''}" data-c="${id}" aria-label="${id}">${icon}</button>`).join('')}</div>
+    <div class="cats">${CATS.map(([id, icon, , label]) =>
+      `<button class="cat ${id === activeCat ? 'on' : ''}" data-c="${id}" aria-label="${label}">${icon}</button>`).join('')}</div>
     <ol>${list.map(({ g, i }) => `<li><button class="level tile" data-i="${i}" style="--c:${g.color}" aria-label="${g.name}"><b>${g.icon}</b><small>${g.name}</small></button></li>`).join('')}</ol>`);
   tap('.back', nav.home);
   tap('.cat', b => { activeCat = b.dataset.c!; tune([523]); menu(); });
@@ -1950,4 +1972,85 @@ export function menu() {
     tune([523, 659]);
     if (g.start) g.start(); else runQuiz(g);
   });
+}
+
+/* ---------- Hoy: tres juegos recomendados ----------
+   Para no tener que elegir entre 52: uno para practicar lo que le cuesta,
+   uno de sus favoritos y uno nuevo (o el que hace más que no toca). La
+   elección se guarda en el progreso y no cambia durante el día; al volver
+   de un juego se marca con ✔. Los tres son de categorías distintas si se
+   puede. La misión, la tienda y dos jugadores quedan fuera: no son un
+   juego para empezar sin más. */
+const dayKey = (d = new Date()) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const catOf = (id: string) => CATS.find(c => c[2]?.has(id))?.[0] ?? 'all';
+// Desempate estable durante el día y distinto mañana
+const dayHash = (day: string, id: string) => {
+  let h = 0;
+  for (const ch of day + id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h / 0xffffffff;
+};
+
+function todayPicks(day: string): Game[] {
+  const p = state.p;
+  const pool = GAMES.filter(g =>
+    !['mission', 'shop', 'duo'].includes(g.id) && (g.id !== 'myname' || p.childName.trim()));
+  const plays = (g: Game) => p.playCount[g.id] ?? 0;
+  const misses = (g: Game) => p.missCount[g.id] ?? 0;
+  const playedToday = (g: Game) => !!p.lastPlayed[g.id] && dayKey(new Date(p.lastPlayed[g.id])) === day;
+  const chosen: Game[] = [];
+  const choose = (candidates: Game[], score: (g: Game) => number) => {
+    const free = candidates.filter(g => !chosen.includes(g));
+    if (!free.length) return;
+    const usedCats = new Set(chosen.map(g => catOf(g.id)));
+    const varied = free.filter(g => !usedCats.has(catOf(g.id)));
+    const best = (varied.length ? varied : free)
+      .sort((a, b) => score(b) - score(a) || dayHash(day, b.id) - dayHash(day, a.id))[0];
+    chosen.push(best);
+  };
+
+  // 1) Para practicar: racha floja o muchos fallos para las veces que ha jugado
+  choose(
+    pool.filter(g => (p.struggle[g.id] ?? 0) > 0 || (plays(g) >= 2 && misses(g) >= 2)),
+    g => (p.struggle[g.id] ?? 0) * 10 + (plays(g) ? misses(g) / plays(g) : 0) * 5
+      + Math.min(misses(g), 10) / 10 - (playedToday(g) ? 2 : 0),
+  );
+  if (!chosen.length) choose(pool.filter(g => g.levels), g => -plays(g));
+  // 2) Su favorito: el que más ha jugado (si puede ser, que no sea de hoy)
+  choose(pool.filter(g => plays(g) > 0), g => plays(g) - (playedToday(g) ? 100 : 0));
+  if (chosen.length < 2) choose(pool.filter(g => ['care', 'color', 'create'].includes(g.id)), () => 0);
+  // 3) Nuevo para él; si ya los ha probado todos, el que hace más que no toca
+  choose(pool.filter(g => plays(g) === 0), () => 0);
+  if (chosen.length < 3) choose(pool, g => -(p.lastPlayed[g.id] ?? 0));
+  return chosen.slice(0, 3);
+}
+
+export function today() {
+  exitTo = today;
+  const day = dayKey();
+  let picks = state.p.today.day === day
+    ? state.p.today.ids.map(id => GAMES.find(g => g.id === id)).filter((g): g is Game => !!g)
+    : [];
+  if (picks.length !== 3) {
+    picks = todayPicks(day);
+    state.p.today = { day, ids: picks.map(g => g.id) };
+    save(state.p);
+  }
+  const reasons = ['🎯 Para practicar', '⭐ Tu favorito', '✨ Nuevo para ti'];
+  const done = (g: Game) =>
+    !!state.p.lastPlayed[g.id] && dayKey(new Date(state.p.lastPlayed[g.id])) === day;
+  const hello = `Hoy te propongo tres juegos: ${picks.map(g => g.name).join(', ')}. Toca el que quieras.`;
+  screen('today', `
+    <header><button class="round back" aria-label="Inicio">🏠</button><b>🌅 Hoy</b>
+      <button class="round speak" aria-label="Repetir">🔊</button></header>
+    <ol class="today-list">${picks.map((g, i) => `<li><button class="today-tile" data-id="${g.id}"
+      style="--c:${g.color}" aria-label="${g.name}">
+      <b>${g.icon}</b><span>${g.name}<small>${reasons[i]}</small></span>
+      ${done(g) ? '<i class="done-mark">✔</i>' : ''}</button></li>`).join('')}</ol>
+    <button class="big all-games" aria-label="Todos los juegos">🎮</button>`);
+  tap('.back', nav.home);
+  tap('.speak', () => say(hello));
+  tap('.today-tile', b => launch(b.dataset.id!));
+  tap('.all-games', menu);
+  say(hello);
 }

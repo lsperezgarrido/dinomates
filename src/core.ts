@@ -1,16 +1,16 @@
 import { LEVELS } from './questions';
 import { SPECIES, wear, wearCustom, ACCESSORIES, BASE_ACC } from './dino';
 import { voice, say, cheer } from './audio';
-import { load } from './store';
+import { load, save } from './store';
 
 export const ROUND = 5;
 export const app = document.querySelector<HTMLElement>('#app')!;
-export const state = { p: load(LEVELS.length), timers: [] as number[], stop: () => {} };
+export const state = { p: load(LEVELS.length, SPECIES.length), timers: [] as number[], stop: () => {} };
 // Pantallas que se llaman entre sí; main.ts las rellena
 export const nav = { home: () => {}, map: () => {}, menu: () => {} };
 
 export const syncVoice = () =>
-  Object.assign(voice, { name: state.p.voiceName, pitch: state.p.pitch, clips: state.p.clips });
+  Object.assign(voice, { name: state.p.voiceName, pitch: state.p.pitch, clips: state.p.clips, volume: state.p.volume, muted: state.p.muted });
 syncVoice();
 
 // El primero (Mosasaurus) viene de regalo; cada premio trae otro
@@ -21,18 +21,58 @@ export const accOwned = () => Math.max(0, Math.min(state.p.gear, extraAcc()));
 export const accList = () => ACCESSORIES.slice(BASE_ACC, BASE_ACC + accOwned()).map(a => a[0]);
 export const collectionFull = () => owned() >= SPECIES.length;
 export const later = (fn: () => void, ms: number) => { const t = window.setTimeout(fn, ms); state.timers.push(t); return t; };
-export const notePlay = (id: string) => { state.p.playCount[id] = (state.p.playCount[id] ?? 0) + 1; };
+export const notePlay = (id: string) => {
+  state.p.playCount[id] = (state.p.playCount[id] ?? 0) + 1;
+  state.p.lastPlayed[id] = Date.now();
+  save(state.p);
+};
 export const noteMiss = (id: string) => { state.p.missCount[id] = (state.p.missCount[id] ?? 0) + 1; };
-let sleepTimer = 0;
+// Límite de tiempo suave: cuenta el tiempo de juego acumulado de la sesión,
+// no el que se pasa en una sola pantalla (antes cada cambio de pantalla o de
+// ronda reiniciaba la cuenta y el dino no se dormía nunca si el niño seguía
+// jugando). No cuenta mientras la app está en segundo plano ni en la zona de
+// padres o el informe. Al despertarlo empieza una sesión nueva: es un límite
+// suave, no un bloqueo.
+let sleepTimer = 0, warnTimer = 0;
+let playedMs = 0;            // tiempo de juego ya acumulado en esta sesión
+let playingSince: number | null = null; // desde cuándo corre el tramo actual
+let warned = false;
+let armedLimit = state.p.timeLimit;
+const paused = () => document.hidden || ['sleep', 'panel', 'report'].includes(app.className);
+const playedNow = () => playedMs + (playingSince ? Date.now() - playingSince : 0);
+const stopSegment = () => {
+  if (playingSince) { playedMs += Date.now() - playingSince; playingSince = null; }
+  clearTimeout(sleepTimer); clearTimeout(warnTimer);
+};
 const sleep = () => {
+  stopSegment();
+  playedMs = 0; warned = false;
   screen('sleep', '<h1>💤</h1><p class="fact">Tu dino se ha dormido. Es hora de descansar.</p><button class="big wake" aria-label="Despertar">🌅</button>');
   tap('.wake', () => nav.home());
+  say('Tu dino se ha dormido. Es hora de descansar.');
 };
 export const armSleep = () => {
-  clearTimeout(sleepTimer);
-  if (!state.p.timeLimit) return;
-  sleepTimer = window.setTimeout(() => { if (app.className !== 'sleep') sleep(); }, state.p.timeLimit * 60000);
+  // Si los padres cambian el límite, la cuenta empieza de nuevo con el nuevo
+  if (state.p.timeLimit !== armedLimit) {
+    armedLimit = state.p.timeLimit;
+    stopSegment();
+    playedMs = 0; warned = false;
+  }
+  clearTimeout(sleepTimer); clearTimeout(warnTimer);
+  if (!state.p.timeLimit || paused()) { stopSegment(); return; }
+  if (!playingSince) playingSince = Date.now();
+  const remaining = state.p.timeLimit * 60000 - playedNow();
+  // En diferido: armSleep se llama desde screen() y dormir repinta la pantalla
+  if (remaining <= 0) { sleepTimer = window.setTimeout(sleep, 0); return; }
+  sleepTimer = window.setTimeout(sleep, remaining);
+  if (!warned && remaining > 60000) {
+    warnTimer = window.setTimeout(() => {
+      warned = true;
+      say('Queda un poquito de juego. Cuando el dino se duerma, descansamos.');
+    }, remaining - 60000);
+  }
 };
+document.addEventListener('visibilitychange', armSleep);
 
 // Botón atrás del móvil: mientras no se esté en el inicio hay una entrada extra en el historial,
 // y al pulsarlo se hace lo mismo que el botón de volver de la pantalla.
@@ -51,7 +91,14 @@ window.addEventListener('popstate', () => {
   if (b) b.click(); else nav.home();
 });
 
+// Título del documento por pantalla: orienta a lectores de pantalla
+const TITLES: Record<string, string> = {
+  home: 'Inicio', map: 'Cuentas', 'map menu': 'Juegos', today: 'Hoy', game: 'Juego',
+  album: 'Álbum', card: 'Ficha del animal', panel: 'Zona de padres', report: 'Informe',
+  sleep: 'A descansar', win: 'Premio', feast: 'Merienda',
+};
 export function screen(name: string, html: string) {
+  document.title = TITLES[name] ? `DinoMates · ${TITLES[name]}` : 'DinoMates';
   guard(name);
   state.timers.forEach(clearTimeout); state.timers = [];
   state.stop(); state.stop = () => {};
@@ -76,7 +123,7 @@ export const heroSvg = (i?: number) => {
   return wear(k, state.p.acc[k]);
 };
 export const heroWith = (list: string[]) => { const ch = customHero(); return ch ? wearCustom(ch, list) : wear(state.p.hero, list); };
-export const bubbles = '<span class="deco">' + '<u></u>'.repeat(6) + '</span>';
+export const bubbles = '<span class="deco" aria-hidden="true">' + '<u></u>'.repeat(6) + '</span>';
 export const heroHtml = () => `<div class="hero-move"><div>${heroSvg()}</div></div>`;
 
 armSleep();

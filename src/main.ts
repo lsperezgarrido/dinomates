@@ -1,27 +1,39 @@
 import './style.css';
 import { LEVELS, rnd, type Question } from './questions';
 import { SPECIES, dino, customSvg } from './dino';
-import { say, tune, chomp, roar, spanishVoices } from './audio';
-import { reset, save, migrate } from './store';
+import { say, tune, chomp, roar, spanishVoices, hush } from './audio';
+import { reset, save, sanitizeProgress } from './store';
 import { showHelp } from './help';
 import { arena, type Item } from './arena';
-import { menu, GAMES, openDinoEditor } from './games';
+import { menu, today, GAMES, openDinoEditor } from './games';
 import { reward } from './rewards';
 import { ROUND, app, state, nav, screen, el, tap, owned, later, world, bubbles, heroSvg, heroHtml, syncVoice, celebrate, accOwned, extraAcc, accList, collectionFull, notePlay, noteMiss, armSleep, heroIndex, heroName } from './core';
 
 // Niveles máximos de los juegos que no los declaran en GAMES
-const GL_MAX: Record<string, number> = { memory: 4, clockset: 4, sfind: 4, scount: 4, ssum: 4, ssub: 4 };
+const GL_MAX: Record<string, number> = { memory: 4, clockset: 4, sfind: 4, scount: 4, ssum: 4, ssub: 4, tracing: 4, incubator: 4, puzzle: 3 };
 
 function home() {
   screen('home', `
     <h1>Dino<span>Mates</span></h1>
-    <div class="hero">${heroSvg()}</div>
+    <button class="hero" aria-label="Tu dino: tocar para oír su rugido">${heroSvg()}</button>
     <div class="row"><button class="big play" aria-label="Cuentas">▶</button>
       <button class="big games" aria-label="Juegos">🎮</button></div>
-    <div class="gear-row"><button class="parents" aria-label="Zona de padres: mantener pulsado">⚙️</button></div>`);
+    <button class="big today-btn" aria-label="Hoy: tres juegos para ti">🌅<small>Hoy</small></button>
+    <div class="gear-row">
+      <button class="mute" aria-label="${state.p.muted ? 'Activar sonido' : 'Silenciar'}" aria-pressed="${state.p.muted}">${state.p.muted ? '🔇' : '🔊'}</button>
+      <button class="parents" aria-label="Zona de padres: mantener pulsado">⚙️</button></div>`);
   tap('.hero', () => { roar(heroIndex() >= 0 ? state.p.hero : 0); say(`¡Soy ${heroName()}!`); });
   tap('.play', () => { notePlay('cuentas'); tune([523, 659, 784]); say('¡Hola! ¡Vamos a hacer cuentas!'); map(); });
   tap('.games', () => { tune([659, 784, 1047]); say('¡A jugar!'); menu(); });
+  tap('.today-btn', () => { tune([523, 659, 784]); today(); });
+  tap('.mute', b => {
+    state.p.muted = !state.p.muted;
+    save(state.p); syncVoice();
+    b.textContent = state.p.muted ? '🔇' : '🔊';
+    b.setAttribute('aria-pressed', String(state.p.muted));
+    b.setAttribute('aria-label', state.p.muted ? 'Activar sonido' : 'Silenciar');
+    if (state.p.muted) hush(); else { tune([523, 659]); say('¡Sonido activado!'); }
+  });
   // Zona de padres: mantener pulsado el engranaje 2 s (o 5 toques rápidos).
   // Se usan eventos touch, no pointer: en Android el long-press sobre un botón dispara
   // pointercancel (es el propio navegador iniciando la selección) y mataba el temporizador.
@@ -94,7 +106,7 @@ function play(level: number, n = 0, firstTry = 0, previous = '') {
         /\d|\?/.test(p) ? `<i class="${p === '?' ? 'gap' : ''}">${p}</i>` : `<em>${p}</em>`).join('')}</div>`;
   screen('game', `
     <header><button class="round back" aria-label="Mapa">🗺️</button>
-      <div class="dots">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
+      <div class="dots" aria-hidden="true">${Array.from({ length: ROUND }, (_, i) => `<i class="${i < n ? 'done' : ''}">🥚</i>`).join('')}</div>
       <button class="round speak" aria-label="Repetir">🔊</button></header>
     <div class="board">${task}<div class="help"></div></div>
     <div class="arena ${world()}">${bubbles}
@@ -156,7 +168,7 @@ function album() {
       const has = i < owned();
       return `<li><button data-i="${i}" class="${i === state.p.hero ? 'chosen' : ''}" aria-label="${has ? s.name : 'Por descubrir'}">
         ${dino(i, !has)}<small>${has ? s.name : '?'}</small></button></li>`;
-    }).join('')}${state.p.custom.map(c => `<li><button data-custom="${c.id}" aria-label="${esc(c.name)}">${customSvg(c)}<small>${esc(c.name)}</small></button></li>`).join('')}</ul>
+    }).join('')}${state.p.custom.map(c => `<li><button data-custom="${esc(c.id)}" aria-label="${esc(c.name)}">${customSvg(c)}<small>${esc(c.name)}</small></button></li>`).join('')}</ul>
     <p class="fact">🏅 ${state.p.missionStars} misiones · 🪙 ${state.p.coins} monedas</p>
     <h3 class="accs-title">Complementos <small>${accOwned()} / ${extraAcc()}</small></h3>
     <ul class="accs">${accList().map(e => `<li><span class="acc-big">${e}</span></li>`).join('')}
@@ -248,6 +260,7 @@ function report() {
       const cur = Math.min(p.gl[e.id] ?? 0, e.max - 1);
       const rate = e.misses / Math.max(1, e.plays);
       p.gl[e.id] = rate > .4 ? Math.max(0, cur - 1) : rate < .1 ? Math.min(e.max - 1, cur + 1) : cur;
+      p.struggle[e.id] = 0;
     }
     save(state.p); say('Niveles ajustados.'); report();
   });
@@ -266,6 +279,9 @@ function parents() {
       <select class="voice">${voiceOpts()}</select></label>
     <label>Tono (más agudo, más infantil)
       <input class="pitch" type="range" min="1" max="2" step="0.1" value="${p.pitch}"></label>
+    <label>Volumen <b class="vol-val">${Math.round(p.volume * 100)}%</b>
+      <input class="volume" type="range" min="0" max="100" step="10" value="${Math.round(p.volume * 100)}"></label>
+    <label class="check"><input class="muted" type="checkbox" ${p.muted ? 'checked' : ''}> Silencio (sin voz ni sonidos)</label>
     <button class="text try">Probar voz</button>
     <h3>Felicitaciones grabadas en casa</h3>
     <p>Graba hasta 3 frases cortas (3 segundos). Sonarán al acertar.</p>
@@ -304,6 +320,7 @@ function parents() {
   const stepGl = (b: HTMLElement, d: number) => {
     const box = b.parentElement!, id = box.dataset.id!, max = Number(box.dataset.max);
     p.gl[id] = Math.max(0, Math.min((p.gl[id] ?? 0) + d, max - 1));
+    p.struggle[id] = 0;
     keep();
     const v = p.gl[id] + 1;
     box.querySelector('b')!.textContent = `${v}/${max}`;
@@ -321,6 +338,17 @@ function parents() {
   el<HTMLInputElement>('.child-name').onchange = e => { p.childName = (e.target as HTMLInputElement).value.trim(); keep(); };
   sel.onchange = e => { p.voiceName = (e.target as HTMLSelectElement).value; keep(); };
   el<HTMLInputElement>('.pitch').onchange = e => { p.pitch = Number((e.target as HTMLInputElement).value); keep(); };
+  el<HTMLInputElement>('.volume').oninput = e => {
+    p.volume = Number((e.target as HTMLInputElement).value) / 100;
+    el('.vol-val').textContent = `${Math.round(p.volume * 100)}%`;
+    keep();
+  };
+  el<HTMLInputElement>('.volume').onchange = () => tune([523, 659, 784]);
+  el<HTMLInputElement>('.muted').onchange = e => {
+    p.muted = (e.target as HTMLInputElement).checked;
+    keep();
+    if (p.muted) hush();
+  };
   el<HTMLInputElement>('.limit').onchange = e => { p.timeLimit = Math.max(0, Math.min(120, Number((e.target as HTMLInputElement).value))); keep(); };
   tap('.report', report);
   tap('.try', () => say('¡Hola! Soy tu amigo Mosasaurus.'));
@@ -335,7 +363,7 @@ function parents() {
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('no es progreso');
     if (!confirm('¿Reemplazar el progreso de este dispositivo por la copia?')) return;
     const before = state.p;
-    state.p = migrate({ ...reset(), ...data });
+    state.p = sanitizeProgress(data, LEVELS.length, SPECIES.length);
     if (!keep()) { state.p = before; say('No se pudo guardar'); return; }
     say('Progreso cargado.');
     parents();

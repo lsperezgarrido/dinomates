@@ -295,3 +295,31 @@ header .mini{display:inline-block;width:52px;height:40px;vertical-align:middle}
 .accs li{width:64px;height:64px;display:grid;place-items:center;background:#fff;border-radius:18px;box-shadow:0 4px #0002}
 .accs li.locked{background:#00000012;box-shadow:none}
 .acc-big{font-size:32px;line-height:1}
+
+/* ---- Hoy ---- */
+.home .today-btn{width:278px;height:84px;background:#ffd45c;display:flex;align-items:center;justify-content:center;gap:12px;flex:none}
+.home .today-btn small{font-size:24px;font-weight:900}
+.today{gap:16px}
+.today header b{font-size:28px}
+.today-list{list-style:none;width:100%;display:flex;flex-direction:column;gap:14px}
+.today-tile{width:100%;min-height:104px;border-radius:28px;background:var(--c);box-shadow:0 7px #0002;
+  display:flex;align-items:center;gap:16px;padding:12px 18px;text-align:left;position:relative}
+.today-tile:active{transform:translateY(4px);box-shadow:0 2px #0002}
+.today-tile b{font-size:52px;line-height:1}
+.today-tile span{font-size:22px;font-weight:900;line-height:1.15}
+.today-tile small{display:block;font-size:15px;font-weight:800;opacity:.75;margin-top:4px}
+.today-tile .done-mark{position:absolute;right:16px;top:12px;font-style:normal;font-size:26px}
+.today .all-games{background:#9b6cf0;color:#fff;width:278px;height:84px;flex:none}
+
+/* ---- Accesibilidad y sonido ---- */
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{
+  outline:4px solid #e8662c;outline-offset:2px}
+.gear-row{justify-content:space-between}
+.mute{background:none;font-size:26px;opacity:.55;padding:14px;flex:none}
+.panel label.check{display:flex;align-items:center;gap:10px;font-weight:700}
+.panel label.check input{width:26px;height:26px;margin:0;flex:none}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+button.hero{background:none;padding:0;flex:none}
