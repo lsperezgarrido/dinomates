@@ -36,6 +36,12 @@ restaura el progreso (para seguir en otro móvil), se desbloquean todos los nive
 - `src/main.ts`: pantallas, cuentas, álbum, ficha y zona de padres
 - `src/style.css`: todos los estilos
 
+## Diseño
+Aspecto de cuento prehistórico pensado para un niño que aún no lee: fondo de cielo y colinas, botones grandes
+con volumen de juguete, cada icono dentro de un medallón crema para que todos se vean igual de bien, y los
+110 animales con el mismo acabado (contorno suave, mejilla rosada y un fondo según vivan en el mar, la tierra
+o el cielo). Todo es CSS, SVG y emoji propios: sigue funcionando sin conexión y sin descargas.
+
 ## Hoy (botón 🌅 de la pantalla de inicio)
 Tres juegos recomendados para no tener que elegir entre los 52: uno para practicar lo que le cuesta,
 uno de sus favoritos y uno nuevo para él. La elección no cambia durante el día y los ya jugados se

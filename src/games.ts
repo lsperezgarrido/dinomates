@@ -1946,12 +1946,12 @@ export const GAMES: Game[] = [
 ];
 
 const CATS: [string, string, Set<string> | null, string][] = [
-  ['all', '🌟', null, 'Todos los juegos'],
-  ['dino', '🦕', new Set(['whois', 'where', 'memory', 'sizes', 'puzzle', 'skeleton', 'timeline', 'fit', 'chain', 'map', 'care', 'growing', 'museum']), 'Dinosaurios'],
+  ['all', '🌟', null, 'Todos'],
+  ['dino', '🦕', new Set(['whois', 'where', 'memory', 'sizes', 'puzzle', 'skeleton', 'timeline', 'fit', 'chain', 'map', 'care', 'growing', 'museum']), 'Dinos'],
   ['num', '🔢', new Set(['compare', 'around', 'parity', 'double', 'pattern', 'clock', 'clockset', 'money', 'build', 'volcano', 'river', 'guess', 'parts', 'calendar', 'elapsed', 'symmetry', 'charts', 'incubator', 'duo']), 'Números'],
   ['abc', '🔤', new Set(['letters', 'colors', 'shapes', 'sounds', 'tracing', 'myname', 'claps', 'rhymes']), 'Letras'],
   ['dig', '⛏️', new Set(['dig', 'sfind', 'scount', 'ssum', 'ssub']), 'Rascar'],
-  ['free', '🎨', new Set(['create', 'adventure', 'mission', 'shop', 'color', 'maze', 'simon']), 'Juego libre'],
+  ['free', '🎨', new Set(['create', 'adventure', 'mission', 'shop', 'color', 'maze', 'simon']), 'Libre'],
 ];
 let activeCat = 'all';
 
@@ -1962,7 +1962,7 @@ export function menu() {
   screen('map menu', `
     <header><button class="round back" aria-label="Inicio">🏠</button></header>
     <div class="cats">${CATS.map(([id, icon, , label]) =>
-      `<button class="cat ${id === activeCat ? 'on' : ''}" data-c="${id}" aria-label="${label}">${icon}</button>`).join('')}</div>
+      `<button class="cat ${id === activeCat ? 'on' : ''}" data-c="${id}" aria-label="${label}"><span>${icon}</span><small>${label}</small></button>`).join('')}</div>
     <ol>${list.map(({ g, i }) => `<li><button class="level tile" data-i="${i}" style="--c:${g.color}" aria-label="${g.name}"><b>${g.icon}</b><small>${g.name}</small></button></li>`).join('')}</ol>`);
   tap('.back', nav.home);
   tap('.cat', b => { activeCat = b.dataset.c!; tune([523]); menu(); });
@@ -2047,7 +2047,7 @@ export function today() {
       style="--c:${g.color}" aria-label="${g.name}">
       <b>${g.icon}</b><span>${g.name}<small>${reasons[i]}</small></span>
       ${done(g) ? '<i class="done-mark">✔</i>' : ''}</button></li>`).join('')}</ol>
-    <button class="big all-games" aria-label="Todos los juegos">🎮</button>`);
+    <button class="big all-games" aria-label="Todos los juegos"><span class="btn-icon">🎮</span><small>Todos los juegos</small></button>`);
   tap('.back', nav.home);
   tap('.speak', () => say(hello));
   tap('.today-tile', b => launch(b.dataset.id!));

@@ -16,9 +16,9 @@ function home() {
   screen('home', `
     <h1>Dino<span>Mates</span></h1>
     <button class="hero" aria-label="Tu dino: tocar para oír su rugido">${heroSvg()}</button>
-    <div class="row"><button class="big play" aria-label="Cuentas">▶</button>
-      <button class="big games" aria-label="Juegos">🎮</button></div>
-    <button class="big today-btn" aria-label="Hoy: tres juegos para ti">🌅<small>Hoy</small></button>
+    <div class="row"><button class="big play" aria-label="Cuentas"><span class="btn-icon">🧮</span><small>Cuentas</small></button>
+      <button class="big games" aria-label="Juegos"><span class="btn-icon">🎮</span><small>Juegos</small></button></div>
+    <button class="big today-btn" aria-label="Hoy: tres juegos para ti"><span class="btn-icon">🌅</span><span class="today-copy"><small>Hoy</small><em>3 juegos para ti</em></span></button>
     <div class="gear-row">
       <button class="mute" aria-label="${state.p.muted ? 'Activar sonido' : 'Silenciar'}" aria-pressed="${state.p.muted}">${state.p.muted ? '🔇' : '🔊'}</button>
       <button class="parents" aria-label="Zona de padres: mantener pulsado">⚙️</button></div>`);
@@ -166,9 +166,9 @@ function album() {
     <header><button class="round back" aria-label="Volver">⬅️</button></header>
     <ul>${SPECIES.map((s, i) => {
       const has = i < owned();
-      return `<li><button data-i="${i}" class="${i === state.p.hero ? 'chosen' : ''}" aria-label="${has ? s.name : 'Por descubrir'}">
+      return `<li><button data-i="${i}" class="habitat-${s.habitat} ${i === state.p.hero ? 'chosen' : ''}" aria-label="${has ? s.name : 'Por descubrir'}">
         ${dino(i, !has)}<small>${has ? s.name : '?'}</small></button></li>`;
-    }).join('')}${state.p.custom.map(c => `<li><button data-custom="${esc(c.id)}" aria-label="${esc(c.name)}">${customSvg(c)}<small>${esc(c.name)}</small></button></li>`).join('')}</ul>
+    }).join('')}${state.p.custom.map(c => `<li><button data-custom="${esc(c.id)}" class="habitat-land" aria-label="${esc(c.name)}">${customSvg(c)}<small>${esc(c.name)}</small></button></li>`).join('')}</ul>
     <p class="fact">🏅 ${state.p.missionStars} misiones · 🪙 ${state.p.coins} monedas</p>
     <h3 class="accs-title">Complementos <small>${accOwned()} / ${extraAcc()}</small></h3>
     <ul class="accs">${accList().map(e => `<li><span class="acc-big">${e}</span></li>`).join('')}
@@ -191,7 +191,7 @@ function ficha(i: number) {
   screen('ficha', `
     <header><button class="round back" aria-label="Volver">⬅️</button>
       <button class="round choose">${i === state.p.hero ? '✔' : '⭐ Elegir'}</button></header>
-    <div class="pic fich">${dino(i)}</div>
+    <div class="pic fich habitat-${s.habitat}">${dino(i)}</div>
     <h2>${s.name}</h2>
     <ul class="facts"><li>${home[0]}<small>${home[1]}</small></li><li>${s.omni ? '🍖🌿' : s.meat ? '🍖' : '🌿'}<small>${s.omni ? 'de todo' : s.meat ? 'carne' : 'plantas'}</small></li>
       <li>📏<small>${s.size} m${s.wing ? ' con alas' : ''}</small></li></ul>
@@ -214,7 +214,7 @@ function fichaCustom(id: string) {
   screen('ficha', `
     <header><button class="round back" aria-label="Volver">⬅️</button>
       <button class="round edit-dino" aria-label="Editar">✏️</button></header>
-    <div class="pic fich">${customSvg(c)}</div>
+    <div class="pic fich habitat-land">${customSvg(c)}</div>
     <h2>${esc(c.name)}</h2>
     <p class="fact">Es uno de tus dinos creados.</p>
     <div class="row"><button class="big roar" aria-label="Escuchar">🔊</button><button class="big play-dino" aria-label="Jugar con este dino">▶</button></div>`);

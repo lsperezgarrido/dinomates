@@ -453,38 +453,41 @@ const MORE: Base[] = [
   { name: 'Tapejara', habitat: 'sky', meat: true, art: flyBody('#6a8a9a', '#4a6a7a', flyHead('#6a8a9a', 148, 66, path('M140 54Q134 18 160 20Q176 28 160 58z', '#d05a5a') + path('M166 62l16-4-8 12z', '#e0b52e'))) },
 ];
 // ---- Cuarta tanda: tiburones reales que aparecen en Hungry Shark ----
+// Tiburones con silueta de tiburón (cola bifurcada, aleta dorsal y hocico),
+// no con el cuerpo de cuello largo de los reptiles marinos.
+const shark = (c: string, d: string, deco = '', mouth: 'teeth' | 'smile' | 'open' = 'teeth',
+  head: 'normal' | 'hammer' | 'goblin' = 'normal') =>
+  path('M56 78Q30 58 10 26Q20 72 8 120Q36 98 58 92z', d) +
+  path('M92 58L114 20L132 54z', d) +
+  path('M42 82Q76 44 132 50Q176 54 198 78Q178 104 130 108Q76 114 42 92z', c) +
+  path('M64 100Q118 118 190 84Q150 110 102 106Q76 106 64 100z', '#eef6fa') +
+  path('M104 102L82 134L130 108z', d) + deco +
+  line('M136 64q5 14 0 28M147 63q5 14 0 28', d, 3) +
+  (head === 'hammer'
+    ? path('M140 56Q172 40 198 54Q204 76 188 86L200 98Q172 114 144 102Q130 78 140 56z', c) + eye(184, 72)
+    : head === 'goblin'
+      ? path('M132 58Q168 48 198 62Q200 70 184 72L198 84Q176 100 146 98Q130 80 132 58z', c) +
+        teeth(168, 86, 4) + eye(156, 70)
+      : (mouth === 'teeth' ? teeth(162, 88, 4)
+        : mouth === 'open' ? path('M156 84Q178 76 194 86Q188 104 164 102Q152 96 156 84z', '#3a4a3a')
+        : line('M160 92q16 8 30-2', '#2f4858', 3)) + eye(166, 72));
 const SHARKS: Base[] = [
-  { name: 'Tiburón blanco', habitat: 'sea', meat: true, art: seaBody('#7f97a6', '#5f7786',
-    seaHead('#7f97a6', 168, 28, teeth(174, 40, 5)),
-    fin('#5f7786') + line('M62 92l-8 12M78 88l-8 12M94 88l-8 12', '#5f7786', 3)) },
-  { name: 'Tiburón martillo', habitat: 'sea', meat: true, art: seaBody('#7d8d99', '#5f6f7b',
-    path('M108 84Q134 72 146 54L140 38Q158 22 180 34L196 22Q200 44 180 48L198 62Q186 78 164 70L150 86Q136 100 116 104z', '#7d8d99') + eye(176, 42),
-    fin('#5f6f7b')) },
-  { name: 'Tiburón tigre', habitat: 'sea', meat: true, art: seaBody('#8a7a5a', '#6a5c3e',
-    seaHead('#8a7a5a', 168, 28, teeth(174, 40, 4)),
-    line('M62 88l6 14M78 84l6 14M94 84l6 14M110 84l6 12', '#5a4c2e', 4) + fin('#6a5c3e')) },
-  { name: 'Mako', habitat: 'sea', meat: true, art: seaBody('#5a8ab0', '#3f6a8a',
-    seaHead('#5a8ab0', 168, 26, teeth(176, 38, 5)),
-    fin('#3f6a8a') + line('M64 92l-6 10M80 88l-6 10', '#3f6a8a', 2)) },
-  { name: 'Tiburón de arrecife', habitat: 'sea', meat: true, art: seaBody('#b0a080', '#8e7e60',
-    seaHead('#b0a080', 168, 28, teeth(174, 40, 3)),
-    fin('#8e7e60') + line('M64 92l-6 10M78 88l-6 10', '#8e7e60', 2)) },
-  { name: 'Tiburón ballena', habitat: 'sea', meat: false, art: seaBody('#6a7a8a', '#4e5e6e',
-    seaHead('#6a7a8a', 168, 26, line('M166 44q14 6 24 0', '#2f4858', 3)),
-    fin('#4e5e6e') + dot(58, 92, '#e8eef2', 4) + dot(74, 84, '#e8eef2', 3) + dot(88, 94, '#e8eef2', 4) +
-    dot(104, 86, '#e8eef2', 3) + dot(70, 104, '#e8eef2', 3) + dot(92, 106, '#e8eef2', 3)) },
-  { name: 'Tiburón peregrino', habitat: 'sea', meat: false, art: seaBody('#6a7a6a', '#4e5e4e',
-    seaHead('#6a7a6a', 168, 26, path('M150 44Q176 34 196 48Q192 68 166 66Q152 62 148 54z', '#3a4a3a')),
-    fin('#4e5e4e') + line('M60 90l-6 10M74 86l-6 10M88 86l-6 10', '#4e5e4e', 3)) },
-  { name: 'Tiburón duende', habitat: 'sea', meat: true, art: seaBody('#d09aa2', '#b07a82',
-    path('M108 84Q136 72 150 56L198 46Q200 54 180 58L198 68Q184 82 160 74L150 88Q136 102 116 106z', '#d09aa2') + eye(152, 58),
-    fin('#b07a82')) },
-  { name: 'Tiburón toro', habitat: 'sea', meat: true, art: seaBody('#8a8a7a', '#6a6a5a',
-    seaHead('#8a8a7a', 168, 28, teeth(174, 40, 4)),
-    fin('#6a6a5a') + line('M62 92l-8 12M78 88l-8 12', '#6a6a5a', 3)) },
-  { name: 'Tiburón de Groenlandia', habitat: 'sea', meat: true, art: seaBody('#5a5a4a', '#424236',
-    seaHead('#5a5a4a', 168, 30, line('M166 42q12 4 20 0', '#2f2f26', 3)),
-    fin('#424236') + dot(66, 90, '#424236', 5) + dot(86, 84, '#424236', 4)) },
+  { name: 'Tiburón blanco', habitat: 'sea', meat: true, art: shark('#7f97a6', '#5f7786') },
+  { name: 'Tiburón martillo', habitat: 'sea', meat: true, art: shark('#7d8d99', '#5f6f7b', '', 'teeth', 'hammer') },
+  { name: 'Tiburón tigre', habitat: 'sea', meat: true, art: shark('#8a7a5a', '#6a5c3e',
+    line('M62 72l6 18M80 66l6 20M98 64l6 20M116 64l6 18', '#5a4c2e', 5)) },
+  { name: 'Mako', habitat: 'sea', meat: true, art: shark('#5a8ab0', '#3f6a8a') },
+  { name: 'Tiburón de arrecife', habitat: 'sea', meat: true, art: shark('#b0a080', '#8e7e60',
+    path('M82 104L66 126L104 110z', '#3a3a3a')) },
+  { name: 'Tiburón ballena', habitat: 'sea', meat: false, art: shark('#6a7a8a', '#4e5e6e',
+    dot(62, 78, '#e8eef2', 4) + dot(80, 68, '#e8eef2', 3) + dot(96, 80, '#e8eef2', 4) +
+    dot(112, 70, '#e8eef2', 3) + dot(74, 94, '#e8eef2', 3) + dot(102, 94, '#e8eef2', 3), 'smile') },
+  { name: 'Tiburón peregrino', habitat: 'sea', meat: false, art: shark('#6a7a6a', '#4e5e4e', '', 'open') },
+  { name: 'Tiburón duende', habitat: 'sea', meat: true, art: shark('#d09aa2', '#b07a82', '', 'teeth', 'goblin') },
+  { name: 'Tiburón toro', habitat: 'sea', meat: true, art: shark('#8a8a7a', '#6a6a5a',
+    body(92, 62, 34, 12, '#9a9a8a')) },
+  { name: 'Tiburón de Groenlandia', habitat: 'sea', meat: true, art: shark('#5a5a4a', '#424236',
+    dot(66, 78, '#424236', 5) + dot(88, 70, '#424236', 4), 'smile') },
 ];
 EXTRA.push(...MORE, ...SHARKS);
 BASE.push(...EXTRA);
@@ -590,16 +593,16 @@ const META: [number, string, [number, number], string, string][] = [
   [2, 'Tenía una cola larga y dientes afilados.', [148, 66], 'verde', '#8a9a6a'],
   [3, 'Tenía un pico curvado para romper conchas.', [146, 64], 'marrón', '#b0a08a'],
   [3, 'Tenía una cresta enorme en la cabeza.', [148, 66], 'azul', '#6a8a9a'],
-  [6, 'Tenía varias filas de dientes que se van cambiando.', [168, 28], 'gris', '#7f97a6'],
-  [6, 'Su cabeza con forma de martillo le ayuda a ver a los lados.', [176, 42], 'gris', '#7d8d99'],
-  [5, 'Tenía rayas oscuras en la piel, como un tigre.', [168, 28], 'marrón', '#8a7a5a'],
-  [4, 'Es uno de los tiburones más rápidos del mar.', [168, 26], 'azul', '#5a8ab0'],
-  [2, 'Vive entre los corales y es pequeño.', [168, 28], 'beige', '#b0a080'],
-  [18, 'Es el pez más grande del mundo y come plancton.', [168, 26], 'gris', '#6a7a8a'],
-  [10, 'Nada con la boca abierta filtrando plancton.', [168, 26], 'verde', '#6a7a6a'],
-  [4, 'Tenía un hocico larguísimo y vivía en el mar profundo.', [152, 58], 'rosa', '#d09aa2'],
-  [3, 'Puede nadar en agua dulce y en el mar.', [168, 28], 'gris', '#8a8a7a'],
-  [6, 'Puede vivir más de 400 años.', [168, 30], 'marrón', '#5a5a4a'],];
+  [6, 'Tenía varias filas de dientes que se van cambiando.', [166, 72], 'gris', '#7f97a6'],
+  [6, 'Su cabeza con forma de martillo le ayuda a ver a los lados.', [184, 72], 'gris', '#7d8d99'],
+  [5, 'Tenía rayas oscuras en la piel, como un tigre.', [166, 72], 'marrón', '#8a7a5a'],
+  [4, 'Es uno de los tiburones más rápidos del mar.', [166, 72], 'azul', '#5a8ab0'],
+  [2, 'Vive entre los corales y es pequeño.', [166, 72], 'beige', '#b0a080'],
+  [18, 'Es el pez más grande del mundo y come plancton.', [166, 72], 'gris', '#6a7a8a'],
+  [10, 'Nada con la boca abierta filtrando plancton.', [166, 72], 'verde', '#6a7a6a'],
+  [4, 'Tenía un hocico larguísimo y vivía en el mar profundo.', [156, 70], 'rosa', '#d09aa2'],
+  [3, 'Puede nadar en agua dulce y en el mar.', [166, 72], 'gris', '#8a8a7a'],
+  [6, 'Puede vivir más de 400 años.', [166, 72], 'marrón', '#5a5a4a'],];
 // Dieta variada o medida con las alas abiertas
 const OMNI = new Set(['Gallimimus', 'Oviraptor', 'Archelon']);
 const WING = new Set(['Pteranodon', 'Quetzalcoatlus', 'Dimorfodonte']);
@@ -619,10 +622,31 @@ export const BASE_ACC = 6;
 type Mode = boolean | 'shadow' | 'fossil';
 const FILTER = { shadow: 'filter:brightness(0);opacity:.85', fossil: 'filter:grayscale(1) sepia(.5) brightness(1.45) contrast(.8)' };
 
+// Fondo suave según el hábitat y mejilla rosada: el mismo acabado de
+// ilustración infantil para los 110 animales sin redibujarlos uno a uno.
+// En sombra/fósil no va fondo, para no cambiar la silueta que hay que adivinar.
+const backdrop = (habitat: Habitat) => habitat === 'sea'
+  ? '<circle cx="100" cy="74" r="64" fill="#dff5ff" opacity=".72"/>'
+    + '<circle cx="38" cy="42" r="5" fill="#fff" opacity=".75"/><circle cx="52" cy="28" r="3.5" fill="#fff" opacity=".7"/>'
+    + '<circle cx="164" cy="38" r="4" fill="#fff" opacity=".7"/>'
+    + '<path d="M28 128q12-10 24 0t24 0 24 0 24 0 24 0 24 0" fill="none" stroke="#8fd8ec" stroke-width="5" stroke-linecap="round" opacity=".8"/>'
+  : habitat === 'sky'
+    ? '<ellipse cx="48" cy="36" rx="30" ry="13" fill="#fff" opacity=".82"/><ellipse cx="72" cy="30" rx="24" ry="12" fill="#fff" opacity=".82"/>'
+      + '<ellipse cx="142" cy="122" rx="38" ry="14" fill="#fff" opacity=".65"/><ellipse cx="58" cy="132" rx="34" ry="12" fill="#fff" opacity=".55"/>'
+    : '<ellipse cx="100" cy="146" rx="92" ry="26" fill="#dff3c8" opacity=".85"/>'
+      + '<path d="M30 140q3-12 8-16M42 141q-1-11 4-17M158 141q3-12 8-16M170 142q-1-11 4-17" fill="none" stroke="#8fca6d" stroke-width="4" stroke-linecap="round"/>';
+const cheek = (x: number, y: number) =>
+  `<ellipse cx="${x - 9}" cy="${y + 11}" rx="7.5" ry="4.5" fill="#ffb3b3" opacity=".55"/>`;
+const outlined = (art: string) =>
+  `<g stroke="rgba(31,58,72,.17)" stroke-width="2.4" stroke-linejoin="round">${art}</g>`;
+
 export function dino(i: number, mode: Mode = false): string {
-  const art = SPECIES[i % SPECIES.length].art;
+  const sp = SPECIES[i % SPECIES.length];
   const style = mode === true ? 'filter:brightness(0);opacity:.18' : mode ? FILTER[mode] : '';
-  return `<svg viewBox="0 0 200 150" aria-hidden="true"${style ? ` style="${style}"` : ''}>${art}</svg>`;
+  const scene = mode ? '' : `<g class="animal-scene">${backdrop(sp.habitat)}`
+    + '<ellipse cx="100" cy="140" rx="68" ry="6" fill="rgba(31,58,72,.13)"/></g>';
+  const face = mode ? '' : cheek(sp.eye[0], sp.eye[1]);
+  return `<svg class="animal-art" viewBox="0 0 200 150" aria-hidden="true"${style ? ` style="${style}"` : ''}>${scene}${outlined(sp.art)}${face}</svg>`;
 }
 
 export const customSvg = (c: CustomDino) => {
@@ -679,7 +703,10 @@ export const customSvg = (c: CustomDino) => {
     : eyeMode === 2
       ? `<circle cx="${ex}" cy="${ey}" r="9" fill="#fff"/><circle cx="${ex + 2}" cy="${ey + 1}" r="5" fill="#213744"/><circle cx="${ex + 4}" cy="${ey - 2}" r="1.5" fill="#fff"/>`
       : `<circle cx="${ex}" cy="${ey}" r="6" fill="#fff"/><circle cx="${ex + 1.5}" cy="${ey + .5}" r="3.5" fill="#213744"/><circle cx="${ex + 3}" cy="${ey - 1}" r="1.2" fill="#fff"/>`;
-  return `<svg viewBox="0 0 200 150" aria-hidden="true">${tailArt}${wings}${bodyArt}${pattern}${legs}${headArt}${front}${eyeArt}</svg>`;
+  return `<svg class="animal-art" viewBox="0 0 200 150" aria-hidden="true"><g class="animal-scene">${backdrop('land')}`
+    + `<ellipse cx="100" cy="140" rx="68" ry="6" fill="rgba(31,58,72,.13)"/></g>`
+    + outlined(`${tailArt}${wings}${bodyArt}${pattern}${legs}${headArt}${front}${eyeArt}`)
+    + `${cheek(ex, ey)}</svg>`;
 };
 
 // Complementos sobre un dino creado (el ojo está hacia 168,48)

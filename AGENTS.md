@@ -49,6 +49,11 @@ en un móvil Android**. Todo el texto de la interfaz y de la voz está en **espa
   `state.p.struggle[id]`; una ronda intermedia la rompe). Los padres pueden verlo y ajustarlo juego a juego en la
   zona de padres (tabla "Niveles de los juegos"), y ese ajuste manual reinicia la racha.
 - Tono infantil: nada de iconos "serios" (se cambió la balanza ⚖️ por un elefante 🐘).
+- **Acabado visual único** («cuento prehistórico», al final de `style.css`): cielo y colinas suaves, tarjetas
+  crema con borde blanco, botones con volumen de juguete e iconos dentro de un medallón crema. Los animales
+  llevan contorno suave, mejilla rosada y fondo según su hábitat (`backdrop()` en `dino.ts`), salvo en modo
+  sombra/fósil, donde el fondo cambiaría la silueta que hay que adivinar; en el arena se oculta con
+  `.hero-move .animal-scene`. El icono de la app se genera desde `public/icon.svg` (PNG de 512, 192 y 180).
 
 ## Cómo se añade…
 **Un animal** (`dino.ts`): añadir una entrada a `EXTRA` (o `BASE`) con `name`, `habitat`, `meat` y `art`, y **la fila
@@ -154,4 +159,7 @@ dos veces (el service worker se activa en la segunda).
   (zoom permitido, foco visible, movimiento reducido, región en vivo con lo que dice la voz, títulos por pantalla
   y etiquetas en botones de solo icono).
 - Octava tanda ya añadida: pruebas automáticas de generadores y saneado con `npm test`.
+- Novena tanda ya añadida: rediseño visual infantil (fondo de paisaje, medallones para los iconos, tarjetas
+  con volumen, animales con contorno/mejilla/fondo por hábitat, tiburones con silueta de tiburón e icono
+  nuevo de la app), sin tocar reglas de juego ni progreso.
 - Ideas pendientes: subitizar cantidades (dados), emociones con contexto y un juego de espacio (arriba/abajo, dentro/fuera).
