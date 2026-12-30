@@ -1,6 +1,27 @@
-# DinoMates
+# DinoMates 🦕
 
-Juego de cuentas y dinosaurios para el móvil que no exige leer: cada pregunta se dice en voz alta.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/lsperezgarrido/dinomates/main/icon.svg" alt="Icono de DinoMates" width="160">
+</p>
+
+Juego educativo de cuentas y dinosaurios para el móvil, pensado para un niño que **aún no lee**:
+cada pregunta se dice en voz alta y se apoya en dibujos o números.
+
+**▶ Jugar ahora: https://lsperezgarrido.github.io/dinomates/**
+
+- 🧮 **17 niveles de cuentas**, desde contar huevos hasta sumas y restas con dos cifras.
+- 🎮 **52 minijuegos**: dinosaurios, números, letras, rascar fósiles y juego libre.
+- 🌅 **Pantalla Hoy** con tres juegos recomendados cada día, para no tener que elegir entre 52.
+- 🦖 **110 animales** coleccionables con su ficha, su curiosidad y su rugido, más complementos y dinos creados por el niño.
+- 📈 Dificultad adaptativa: el nivel sube si acierta y baja solo si se atasca, sin cronómetros, vidas ni "game over".
+- 🔊 Voz en español, silencio rápido y volumen ajustable; zona de padres con informe, niveles, límite de tiempo suave y copia de seguridad del progreso.
+- 📴 PWA instalable que funciona **sin conexión**, sin cuentas, sin anuncios y sin compras. El progreso se guarda solo en el móvil.
+
+## Cómo está organizado este repositorio
+- Rama **`source`**: el código fuente (TypeScript + Vite) y este README.
+- Rama **`main`**: la versión compilada (`dist/`) que publica GitHub Pages en la dirección de arriba, más este README para que se vea en la portada del repositorio. Al actualizar el README hay que subirlo a las dos ramas.
+
+El progreso depende de la dirección (origen) donde se publica: hay que mantener siempre la misma para no perderlo.
 
 ## Probar en el ordenador
 
@@ -13,8 +34,9 @@ correcta, sin opciones repetidas) y que la copia de seguridad se sanea bien:
     npm test
 
 ## Publicar e instalar en el móvil
-1. `npm run build` (genera la PWA en `dist/`; la carpeta `dist` ya viene generada).
-2. Sube la carpeta `dist` a un alojamiento con HTTPS (Netlify, Cloudflare Pages, GitHub Pages).
+1. `npm run build` (genera la PWA en `dist/`).
+2. Sube el contenido de `dist/` a la rama `main` de este repositorio (es lo que sirve GitHub Pages),
+   conservando el `README.md` de la raíz, y el código fuente a la rama `source`.
 3. Abre la dirección en el móvil:
    - Android (Chrome): menú ⋮ > Instalar aplicación / Añadir a pantalla de inicio.
    - iPhone (Safari): Compartir > Añadir a pantalla de inicio.

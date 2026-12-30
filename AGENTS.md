@@ -137,6 +137,9 @@ desbloqueados (empieza en 1), así que subir el total no rompe partidas antiguas
 Subir `dist/` a un alojamiento con HTTPS (Netlify, Cloudflare Pages, GitHub Pages) en la **misma dirección** para
 conservar el progreso (el `localStorage` depende del origen). Tras actualizar, cerrar la app del móvil y abrirla
 dos veces (el service worker se activa en la segunda).
+En GitHub: código fuente en la rama `source` y contenido de `dist/` en `main` (lo que sirve GitHub Pages).
+El `README.md` va en **las dos ramas**, idéntico, para que se vea en la portada del repositorio (que muestra
+`main`); no borrarlo al publicar `dist/`, y si se edita, subirlo a ambas.
 
 ## Pendiente / ideas
 - Probar en un móvil real: tacto, voz, micrófono y la instalación de la PWA.
